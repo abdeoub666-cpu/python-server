@@ -16,6 +16,7 @@
 <div class="price"><b>{{ p.price }}</b><span>{% if p.days %}{{ p.days }} أيام{% else %}مجاناً{% endif %}</span></div>
 <ul>
 <li>{% include "_check.html" %}{% if p.max_products %}{{ p.max_products }} منتجاً{% else %}منتجات غير محدودة{% endif %}</li>
+<li>{% include "_check.html" %}{{ p.images }} صور لكل منتج + مقاسات</li>
 <li>{% include "_check.html" %}{% if p.custom_color %}أي لون لمتجرك{% else %}{{ p.colors }} ألوان جاهزة{% endif %}</li>
 {% if p.export %}<li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li>{% endif %}
 {% if p.blacklist %}<li>{% include "_check.html" %}قائمة سوداء للأرقام المزعجة</li>{% endif %}

@@ -43,7 +43,7 @@
 {% if recent %}
 <div class="table-wrap"><table class="t">
 <thead><tr><th>العميل</th><th>الهاتف</th><th>الولاية</th><th>المنتج</th><th>الحالة</th></tr></thead>
-<tbody>{% for o in recent %}<tr><td><b>{{ o.customer_name }}</b></td><td dir="ltr" style="text-align:right">{{ o.phone }}</td><td>{{ o.wilaya }}</td><td>{{ o.product_name }} × {{ o.quantity }}</td><td><span class="badge b-{{ o.status }}">{{ o.get_status_display }}</span></td></tr>{% endfor %}</tbody>
+<tbody>{% for o in recent %}<tr><td><b>{{ o.customer_name }}</b></td><td dir="ltr" style="text-align:right">{{ o.phone }}</td><td>{{ o.wilaya }}</td><td>{{ o.product_name }}{% if o.size %} ({{ o.size }}){% endif %} × {{ o.quantity }}</td><td><span class="badge b-{{ o.status }}">{{ o.get_status_display }}</span></td></tr>{% endfor %}</tbody>
 </table></div>
 {% else %}<p class="empty">لا توجد طلبات بعد. شارك رابط متجرك لتصلك أول طلبية.</p>{% endif %}
 </div>

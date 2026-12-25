@@ -296,3 +296,111 @@ class DashboardTests(TestCase):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
         r = self.client.post(reverse("login"), {"username": "a@test.com", "password": "Str0ng-pass-123"})
         self.assertRedirects(r, reverse("dashboard"))
+
+
+# ---------------------------------------------------------------- images & sizes
+import io  # noqa: E402
+
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from .models import ProductImage  # noqa: E402
+
+
+def png_file(name="a.png", size=(50, 40)):
+    buf = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(buf, "PNG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+
+class ImageAndSizeTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+
+    def post_product(self, files=(), **extra):
+        data = {"name": "قميص", "description": "", "price": 2000, "active": "on", **extra}
+        if files:
+            data["images"] = list(files)
+        return self.client.post(reverse("product_new"), data)
+
+    def test_upload_image_is_stored_and_served_as_jpeg(self):
+        r = self.post_product([png_file()])
+        self.assertRedirects(r, reverse("products"))
+        img = ProductImage.objects.get()
+        resp = self.client.get(reverse("product_image", args=[img.pk]))
+        self.assertEqual(resp["Content-Type"], "image/jpeg")
+        self.assertTrue(bytes(resp.content).startswith(b"\xff\xd8"))
+
+    def test_free_plan_allows_one_image_only(self):
+        r = self.post_product([png_file("1.png"), png_file("2.png")])
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+        self.assertEqual(ProductImage.objects.count(), 0)
+
+    def test_plan_limits(self):
+        self.store.activate(PLAN_WEEKLY)
+        self.assertEqual(self.post_product([png_file(f"{i}.png") for i in range(3)]).status_code, 302)
+        self.assertEqual(self.post_product([png_file(f"{i}.png") for i in range(4)]).status_code, 200)
+        self.store.activate(PLAN_MONTHLY)
+        self.assertEqual(self.post_product([png_file(f"{i}.png") for i in range(8)]).status_code, 302)
+
+    def test_non_image_rejected(self):
+        bad = SimpleUploadedFile("x.png", b"<script>alert(1)</script>", content_type="image/png")
+        r = self.post_product([bad])
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+
+    def test_oversize_rejected(self):
+        big = SimpleUploadedFile("x.png", b"0" * (8 * 1024 * 1024 + 1), content_type="image/png")
+        self.assertEqual(self.post_product([big]).status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+
+    def test_remove_image_and_isolation(self):
+        self.post_product([png_file()])
+        mine = ProductImage.objects.get()
+        other, _ = make_store("b@test.com", "shop-b")
+        p2 = Product.objects.create(store=other, name="x", price=100)
+        foreign = ProductImage.objects.create(product=p2, data=b"x")
+        self.client.post(reverse("product_edit", args=[mine.product_id]), {
+            "name": "قميص", "price": 2000, "active": "on", "remove_images": [mine.pk, foreign.pk]})
+        self.assertFalse(ProductImage.objects.filter(pk=mine.pk).exists())
+        self.assertTrue(ProductImage.objects.filter(pk=foreign.pk).exists())
+
+    def test_hidden_product_image_not_public(self):
+        self.post_product([png_file()], **{})
+        p = Product.objects.get()
+        p.active = False
+        p.save()
+        img = ProductImage.objects.get()
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("product_image", args=[img.pk])).status_code, 404)
+
+    def test_sizes_preset_and_extra(self):
+        self.post_product(sizes_preset=["M", "S"], sizes_extra="42, 40")
+        self.assertEqual(Product.objects.get().size_list, ["S", "M", "42", "40"])
+
+    def test_bad_extra_size_rejected(self):
+        r = self.post_product(sizes_extra="<b>")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+
+    def test_order_requires_valid_size(self):
+        p = Product.objects.create(store=self.store, name="x", price=100, sizes="S,M")
+        url = reverse("storefront_product", args=[self.store.slug, p.pk])
+        self.client.logout()
+        self.assertEqual(self.client.post(url, ORDER_DATA).status_code, 200)
+        self.assertEqual(self.client.post(url, {**ORDER_DATA, "size": "XXL"}).status_code, 200)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(self.client.post(url, {**ORDER_DATA, "size": "M"}).status_code, 302)
+        self.assertEqual(Order.objects.get().size, "M")
+
+    def test_storefront_renders_gallery_and_sizes(self):
+        self.store.activate(PLAN_WEEKLY)
+        self.post_product([png_file("1.png"), png_file("2.png")], sizes_preset=["L"])
+        p = Product.objects.get()
+        self.client.logout()
+        r = self.client.get(reverse("storefront_product", args=[self.store.slug, p.pk]))
+        self.assertContains(r, "gthumb")
+        self.assertContains(r, "المقاس")
+        self.assertContains(self.client.get(reverse("storefront", args=[self.store.slug])), "/img/")

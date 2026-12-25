@@ -6,7 +6,7 @@
 <div class="products">
 {% for p in items %}
 <article class="pcard">
-<a class="pimg" href="{% url 'storefront_product' store.slug p.pk %}">{% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}</a>
+<a class="pimg" href="{% url 'storefront_product' store.slug p.pk %}">{% with first=p.images.all.0 %}{% if first %}<img src="{% url 'product_image' first.pk %}" alt="{{ p.name }}" loading="lazy">{% elif p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}{% endwith %}</a>
 <div class="pbody">
 <h2 style="font-size:18px;font-weight:700">{{ p.name }}</h2>
 <b style="font-size:18px;color:{{ store.display_color }}">{{ p.price }} دج</b>

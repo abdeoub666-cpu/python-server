@@ -18,17 +18,17 @@ PLANS = {
     PLAN_FREE: {
         "name": "المجانية", "price": "$0", "max_products": 5, "colors": 4,
         "custom_color": False, "export": False, "blacklist": False,
-        "stats": 1, "days": None,
+        "stats": 1, "images": 1, "days": None,
     },
     PLAN_WEEKLY: {
         "name": "الأسبوعية", "price": "$1", "max_products": 30, "colors": 12,
         "custom_color": False, "export": True, "blacklist": False,
-        "stats": 2, "days": 7,
+        "stats": 2, "images": 3, "days": 7,
     },
     PLAN_MONTHLY: {
         "name": "الشهرية", "price": "$5", "max_products": None, "colors": 12,
         "custom_color": True, "export": True, "blacklist": True,
-        "stats": 3, "days": 30,
+        "stats": 3, "images": 8, "days": 30,
     },
 }
 
@@ -112,6 +112,9 @@ class Store(models.Model):
         return "#0F172A" if luminance > 0.6 else "#FFFFFF"
 
     # ---- products
+    def image_limit(self):
+        return self.rules["images"]
+
     def product_limit(self):
         return self.rules["max_products"]
 
@@ -144,7 +147,8 @@ class Product(models.Model):
     name = models.CharField("اسم المنتج", max_length=120)
     description = models.TextField("الوصف", blank=True)
     price = models.PositiveIntegerField("السعر (دج)")
-    image_url = models.URLField("رابط الصورة", blank=True, max_length=500)
+    image_url = models.URLField("رابط الصورة", blank=True, max_length=500)  # old field, no longer used in forms
+    sizes = models.CharField("المقاسات", max_length=200, blank=True)
     active = models.BooleanField("ظاهر في المتجر", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -153,6 +157,10 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def size_list(self):
+        return [x for x in self.sizes.split(",") if x]
 
     def save(self, *args, **kwargs):
         # Second line of defense: the plan limit is enforced here, not only in the page.
@@ -173,6 +181,7 @@ class Order(models.Model):
     product_name = models.CharField(max_length=120)
     unit_price = models.PositiveIntegerField()
     quantity = models.PositiveSmallIntegerField(default=1)
+    size = models.CharField(max_length=20, blank=True)
     customer_name = models.CharField(max_length=80)
     phone = models.CharField(max_length=10)
     wilaya = models.CharField(max_length=40)
@@ -197,3 +206,14 @@ class BlockedPhone(models.Model):
     class Meta:
         unique_together = [("store", "phone")]
         ordering = ["-created_at"]
+
+
+class ProductImage(models.Model):
+    """Product pictures are stored in the database (resized JPEG), because the free Render disk is wiped on every restart."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="images")
+    data = models.BinaryField()
+    order = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]

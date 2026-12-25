@@ -1,5 +1,6 @@
 <div class="field{% if field.field.widget.input_type == 'checkbox' %} check{% endif %}">
 {% if field.field.widget.input_type == 'checkbox' %}{{ field }}<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+{% elif field.field.widget.input_type == 'radio' %}<label>{{ field.label }}</label><div class="pills">{% for r in field %}<label class="pill-opt">{{ r.tag }}<span>{{ r.choice_label }}</span></label>{% endfor %}</div>
 {% else %}<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% endif %}
 {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
 {% for e in field.errors %}<p class="err">{{ e }}</p>{% endfor %}

@@ -8,14 +8,14 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Sum
-from django.http import HttpResponse
+from django.db.models import Count, Prefetch, Sum
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import BlockedPhoneForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
-from .models import PLANS, PRESET_COLORS, BlockedPhone, Order, Product, Store
+from .models import PLANS, PRESET_COLORS, BlockedPhone, Order, Product, ProductImage, Store
 
 User = get_user_model()
 
@@ -122,21 +122,26 @@ def orders_export(request):
     response["Content-Disposition"] = f'attachment; filename="orders-{store.slug}.csv"'
     response.write("﻿")  # lets Excel read Arabic correctly
     writer = csv.writer(response)
-    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "الكمية", "الإجمالي", "الحالة"])
+    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "الكمية", "الإجمالي", "الحالة"])
     for o in store.orders.all():
         writer.writerow([
             timezone.localtime(o.created_at).strftime("%Y-%m-%d %H:%M"), _csv_safe(o.customer_name), o.phone,
-            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), o.quantity, o.total,
+            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), o.quantity, o.total,
             o.get_status_display(),
         ])
     return response
+
+
+def _light_images():
+    """Loads only image ids (not the heavy picture bytes) for lists."""
+    return Prefetch("images", queryset=ProductImage.objects.only("id", "product_id", "order"))
 
 
 @store_view
 def products(request):
     store = request.store
     return render(request, "dash_products.html", {
-        "store": store, "items": store.products.all(), "limit": store.product_limit(),
+        "store": store, "items": store.products.prefetch_related(_light_images()), "limit": store.product_limit(),
         "can_add": store.can_add_product(),
     })
 
@@ -147,25 +152,30 @@ def product_new(request):
     if not store.can_add_product():
         messages.error(request, "وصلت إلى الحد الأقصى للمنتجات في باقتك. رقِّ باقتك لإضافة المزيد.")
         return redirect("plan")
-    form = ProductForm(request.POST or None)
+    form = ProductForm(request.POST or None, request.FILES or None, store=store)
     if request.method == "POST" and form.is_valid():
-        product = form.save(commit=False)
-        product.store = store
-        product.save()
+        with transaction.atomic():
+            product = form.save(commit=False)
+            product.store = store
+            product.save()
+            form.save_images(product)
         messages.success(request, "تمت إضافة المنتج.")
         return redirect("products")
-    return render(request, "dash_product_form.html", {"store": store, "form": form, "title": "منتج جديد"})
+    return render(request, "dash_product_form.html", {"store": store, "form": form, "title": "منتج جديد",
+                                                     "image_limit": store.image_limit()})
 
 
 @store_view
 def product_edit(request, pk):
     product = get_object_or_404(Product, pk=pk, store=request.store)
-    form = ProductForm(request.POST or None, instance=product)
+    form = ProductForm(request.POST or None, request.FILES or None, instance=product, store=request.store)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
         messages.success(request, "تم حفظ التعديلات.")
         return redirect("products")
-    return render(request, "dash_product_form.html", {"store": request.store, "form": form, "title": "تعديل المنتج"})
+    return render(request, "dash_product_form.html", {"store": request.store, "form": form, "title": "تعديل المنتج",
+                                                     "image_limit": request.store.image_limit()})
 
 
 @store_view
@@ -228,13 +238,14 @@ def _store_or_404(slug):
 
 def storefront(request, slug):
     store = _store_or_404(slug)
-    return render(request, "shop_store.html", {"store": store, "items": store.products.filter(active=True)})
+    return render(request, "shop_store.html", {
+        "store": store, "items": store.products.filter(active=True).prefetch_related(_light_images())})
 
 
 def storefront_product(request, slug, pk):
     store = _store_or_404(slug)
-    product = get_object_or_404(Product, pk=pk, store=store, active=True)
-    form = OrderForm(request.POST or None)
+    product = get_object_or_404(Product.objects.prefetch_related(_light_images()), pk=pk, store=store, active=True)
+    form = OrderForm(request.POST or None, sizes=product.size_list)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         recent = Order.objects.filter(store=store, phone=d["phone"],
@@ -246,7 +257,7 @@ def storefront_product(request, slug, pk):
         else:
             Order.objects.create(
                 store=store, product=product, product_name=product.name, unit_price=product.price,
-                quantity=d["quantity"], customer_name=d["customer_name"].strip(), phone=d["phone"],
+                quantity=d["quantity"], size=d.get("size", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
             )
             return redirect("storefront_thanks", slug=store.slug)
@@ -255,3 +266,14 @@ def storefront_product(request, slug, pk):
 
 def storefront_thanks(request, slug):
     return render(request, "shop_thanks.html", {"store": _store_or_404(slug)})
+
+
+def product_image(request, pk):
+    img = get_object_or_404(ProductImage.objects.select_related("product__store"), pk=pk)
+    owner = request.user.is_authenticated and img.product.store.owner_id == request.user.id
+    if not img.product.active and not owner:
+        raise Http404
+    response = HttpResponse(bytes(img.data), content_type="image/jpeg")
+    response["Cache-Control"] = "public, max-age=86400"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

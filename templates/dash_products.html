@@ -15,7 +15,7 @@
 <tbody>
 {% for p in items %}
 <tr>
-<td>{% if p.image_url %}<img class="thumb" src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<div class="thumb"></div>{% endif %}</td>
+<td>{% with first=p.images.all.0 %}{% if first %}<img class="thumb" src="{% url 'product_image' first.pk %}" alt="" loading="lazy">{% elif p.image_url %}<img class="thumb" src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<div class="thumb"></div>{% endif %}{% endwith %}</td>
 <td><b>{{ p.name }}</b></td>
 <td>{{ p.price }} دج</td>
 <td>{% if p.active %}<span class="badge b-delivered">ظاهر</span>{% else %}<span class="badge b-cancelled">مخفي</span>{% endif %}</td>

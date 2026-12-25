@@ -3,10 +3,49 @@
 {% block content %}
 <div class="page-head"><h1>{{ title }}</h1><a class="btn btn-line" href="{% url 'products' %}">رجوع</a></div>
 <div class="panel" style="max-width:640px">
-<form method="post" novalidate>{% csrf_token %}
-{% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
-<p class="auth-foot" style="margin-bottom:16px">الصورة: الصق رابط صورة موجود على الإنترنت. رفع الصور من جهازك سنضيفه لاحقاً مع تخزين دائم.</p>
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.name %}
+{% include "_field.html" with field=form.description %}
+{% include "_field.html" with field=form.price %}
+
+<div class="field">
+<label>صور المنتج</label>
+{% if form.existing_images %}
+<div class="thumbs">
+{% for img in form.existing_images %}
+<label class="thumb-box"><img src="{% url 'product_image' img.pk %}" alt=""><span><input type="checkbox" name="remove_images" value="{{ img.pk }}"> حذف</span></label>
+{% endfor %}
+</div>
+{% endif %}
+{{ form.images }}
+<small>اختر صوراً من جهازك (JPG أو PNG أو WEBP، حتى 8 ميغابايت للصورة). باقتك تسمح بـ {{ image_limit }} صور لكل منتج. الصورة الأولى هي الرئيسية.</small>
+{% for e in form.images.errors %}<p class="err">{{ e }}</p>{% endfor %}
+<div id="preview" class="thumbs"></div>
+</div>
+
+<div class="field">
+<label>المقاسات (اتركها فارغة إن لم يكن للمنتج مقاسات)</label>
+<div class="pills">
+{% for cb in form.sizes_preset %}<label class="pill-opt">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>{% endfor %}
+</div>
+{% for e in form.sizes_preset.errors %}<p class="err">{{ e }}</p>{% endfor %}
+</div>
+{% include "_field.html" with field=form.sizes_extra %}
+{% include "_field.html" with field=form.active %}
 <button class="btn btn-lg" type="submit">حفظ</button>
 </form>
 </div>
+<script>
+(function(){
+  var input=document.getElementById("{{ form.images.id_for_label }}"), box=document.getElementById("preview");
+  if(!input) return;
+  input.addEventListener("change",function(){
+    box.innerHTML="";
+    Array.prototype.forEach.call(input.files,function(f){
+      if(!/^image\//.test(f.type)) return;
+      var im=document.createElement("img"); im.className="thumb-lg"; im.src=URL.createObjectURL(f); box.appendChild(im);
+    });
+  });
+})();
+</script>
 {% endblock %}

@@ -19,7 +19,7 @@
 <td><b>{{ o.customer_name }}</b>{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
 <td dir="ltr" style="text-align:right">{{ o.phone }}</td>
 <td>{{ o.wilaya }}<br><small>{{ o.commune }}</small></td>
-<td>{{ o.product_name }} × {{ o.quantity }}</td>
+<td>{{ o.product_name }}{% if o.size %} ({{ o.size }}){% endif %} × {{ o.quantity }}</td>
 <td>{{ o.total }} دج</td>
 <td>
 <form method="post" action="{% url 'order_status' o.pk %}" class="inline">{% csrf_token %}

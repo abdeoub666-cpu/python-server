@@ -6,7 +6,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .models import HEX_RE, WILAYA_CHOICES, BlockedPhone, Product, Store
+from .images import ImageError, process_image
+from .models import HEX_RE, WILAYA_CHOICES, BlockedPhone, Product, ProductImage, Store
 
 User = get_user_model()
 PHONE_RE = re.compile(r"^0[567]\d{8}$")
@@ -81,18 +82,121 @@ class StoreSettingsForm(forms.ModelForm):
         return color
 
 
+PRESET_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL"]
+SIZE_RE = re.compile(r"^[\w\-\./ ]{1,10}$")
+MAX_SIZES = 20
+
+
+class MultipleFileInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single = super().clean
+        if isinstance(data, (list, tuple)):
+            return [single(d, initial) for d in data if d]
+        return [single(data, initial)] if data else []
+
+
 class ProductForm(forms.ModelForm):
+    images = MultipleFileField(label="صور المنتج", required=False)
+    sizes_preset = forms.MultipleChoiceField(
+        label="المقاسات", required=False, choices=[(x, x) for x in PRESET_SIZES],
+        widget=forms.CheckboxSelectMultiple)
+    sizes_extra = forms.CharField(
+        label="مقاسات أخرى", required=False, max_length=150,
+        help_text="افصل بينها بفاصلة، مثل: 38, 40, 42",
+        widget=forms.TextInput(attrs={"dir": "ltr"}))
+
     class Meta:
         model = Product
-        fields = ["name", "description", "price", "image_url", "active"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 4}),
-                   "image_url": forms.URLInput(attrs={"dir": "ltr", "placeholder": "https://..."})}
+        fields = ["name", "description", "price", "active"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.store = store
+        self.processed_images = []
+        self.removed_ids = []
+        if self.instance.pk:
+            current = [x for x in self.instance.size_list]
+            self.initial["sizes_preset"] = [x for x in current if x in PRESET_SIZES]
+            self.initial["sizes_extra"] = ", ".join(x for x in current if x not in PRESET_SIZES)
+
+    @property
+    def existing_images(self):
+        return list(self.instance.images.all()) if self.instance.pk else []
 
     def clean_price(self):
         price = self.cleaned_data["price"]
         if price < 1:
             raise ValidationError("أدخل سعراً أكبر من صفر.")
         return price
+
+    def clean_sizes_extra(self):
+        raw = self.cleaned_data["sizes_extra"] or ""
+        items = [x.strip().upper() for x in re.split(r"[,،]", raw) if x.strip()]
+        for item in items:
+            if not SIZE_RE.match(item):
+                raise ValidationError("كل مقاس يجب أن يكون قصيراً (حتى 10 رموز).")
+        return items
+
+    def clean(self):
+        data = super().clean()
+        preset = [x for x in PRESET_SIZES if x in (data.get("sizes_preset") or [])]
+        extra = data.get("sizes_extra") or []
+        sizes = list(dict.fromkeys(preset + extra))
+        if len(sizes) > MAX_SIZES:
+            self.add_error("sizes_extra", f"الحد الأقصى {MAX_SIZES} مقاساً.")
+        data["sizes_final"] = sizes
+        return data
+
+    def clean_images(self):
+        files = self.cleaned_data.get("images") or []
+        if not files and not self.removed_ids_from_post():
+            return []
+        existing = self.existing_images
+        removed = set(self.removed_ids_from_post()) & {i.pk for i in existing}
+        kept = len(existing) - len(removed)
+        limit = self.store.image_limit() if self.store else 1
+        if kept + len(files) > limit:
+            raise ValidationError(f"باقتك تسمح بـ {limit} صور لكل منتج. يمكنك حذف صورة قديمة أو ترقية باقتك.")
+        out = []
+        for f in files:
+            try:
+                out.append(process_image(f))
+            except ImageError as exc:
+                raise ValidationError(str(exc))
+        self.processed_images = out
+        self.removed_ids = list(removed)
+        return files
+
+    def removed_ids_from_post(self):
+        ids = []
+        for x in self.data.getlist("remove_images") if hasattr(self.data, "getlist") else []:
+            if str(x).isdigit():
+                ids.append(int(x))
+        return ids
+
+    def save(self, commit=True):
+        product = super().save(commit=False)
+        product.sizes = ",".join(self.cleaned_data.get("sizes_final", []))
+        if commit:
+            product.save()
+            self.save_images(product)
+        return product
+
+    def save_images(self, product):
+        if self.removed_ids:
+            ProductImage.objects.filter(product=product, pk__in=self.removed_ids).delete()
+        base = product.images.count()
+        for n, data in enumerate(self.processed_images):
+            ProductImage.objects.create(product=product, data=data, order=base + n)
 
 
 class OrderForm(forms.Form):
@@ -103,6 +207,14 @@ class OrderForm(forms.Form):
     commune = forms.CharField(label="البلدية", max_length=60)
     address = forms.CharField(label="العنوان (اختياري)", max_length=200, required=False)
     quantity = forms.IntegerField(label="الكمية", min_value=1, max_value=20, initial=1)
+
+    def __init__(self, *args, sizes=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.has_sizes = bool(sizes)
+        if sizes:
+            self.fields["size"] = forms.ChoiceField(
+                label="المقاس", choices=[(x, x) for x in sizes], widget=forms.RadioSelect)
+            self.order_fields(["customer_name", "phone", "wilaya", "commune", "address", "size", "quantity"])
 
     def clean_phone(self):
         phone = normalize_phone(self.cleaned_data["phone"])
