@@ -115,7 +115,7 @@ class ProductForm(forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ["name", "description", "price", "active"]
+        fields = ["name", "description", "price", "old_price", "active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, store=None, **kwargs):
@@ -138,6 +138,9 @@ class ProductForm(forms.ModelForm):
             raise ValidationError("أدخل سعراً أكبر من صفر.")
         return price
 
+    def clean_old_price(self):
+        return self.cleaned_data.get("old_price") or None
+
     def clean_sizes_extra(self):
         raw = self.cleaned_data["sizes_extra"] or ""
         items = [x.strip().upper() for x in re.split(r"[,،]", raw) if x.strip()]
@@ -153,6 +156,9 @@ class ProductForm(forms.ModelForm):
         sizes = list(dict.fromkeys(preset + extra))
         if len(sizes) > MAX_SIZES:
             self.add_error("sizes_extra", f"الحد الأقصى {MAX_SIZES} مقاساً.")
+        old, price = data.get("old_price"), data.get("price")
+        if old and price and old <= price:
+            self.add_error("old_price", "السعر قبل التخفيض يجب أن يكون أكبر من السعر الحالي.")
         data["sizes_final"] = sizes
         return data
 

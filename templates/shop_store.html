@@ -6,10 +6,10 @@
 <div class="products">
 {% for p in items %}
 <article class="pcard">
-<a class="pimg" href="{% url 'storefront_product' store.slug p.pk %}">{% with first=p.images.all.0 %}{% if first %}<img src="{% url 'product_image' first.pk %}" alt="{{ p.name }}" loading="lazy">{% elif p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}{% endwith %}</a>
+<a class="pimg" href="{% url 'storefront_product' store.slug p.pk %}">{% if p.discount_percent %}<span class="disc">-{{ p.discount_percent }}%</span>{% endif %}{% with first=p.images.all.0 %}{% if first %}<img src="{% url 'product_image' first.pk %}" alt="{{ p.name }}" loading="lazy">{% elif p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}{% endwith %}</a>
 <div class="pbody">
 <h2 style="font-size:18px;font-weight:700">{{ p.name }}</h2>
-<b style="font-size:18px;color:{{ store.display_color }}">{{ p.price }} دج</b>
+<b class="price" style="color:{{ store.display_color }}">{{ p.price }} دج</b>{% if p.discount_percent %} <s class="oldp">{{ p.old_price }} دج</s>{% endif %}
 <a class="btn" style="background:{{ store.display_color }};color:{{ store.on_color }}" href="{% url 'storefront_product' store.slug p.pk %}">اطلب الآن</a>
 </div>
 </article>

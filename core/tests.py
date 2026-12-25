@@ -404,3 +404,31 @@ class ImageAndSizeTests(TestCase):
         self.assertContains(r, "gthumb")
         self.assertContains(r, "المقاس")
         self.assertContains(self.client.get(reverse("storefront", args=[self.store.slug])), "/img/")
+
+
+class DiscountAndFlowTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+
+    def test_discount_percent_and_validation(self):
+        base = {"name": "x", "price": 3500, "active": "on"}
+        self.assertEqual(self.client.post(reverse("product_new"), {**base, "old_price": 3000}).status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+        self.client.post(reverse("product_new"), {**base, "old_price": 4200})
+        p = Product.objects.get()
+        self.assertEqual(p.discount_percent, 17)
+        self.client.logout()
+        self.assertContains(self.client.get(reverse("storefront", args=[self.store.slug])), "-17%")
+
+    def test_status_buttons_flow(self):
+        o = Order.objects.create(store=self.store, product_name="x", unit_price=100, quantity=1,
+                                 customer_name="a", phone="0551234567", wilaya="w", commune="c")
+        seen = []
+        while o.next_step:
+            seen.append(o.next_step[1])
+            self.client.post(reverse("order_status", args=[o.pk]), {"status": o.next_step[0]})
+            o.refresh_from_db()
+        self.assertEqual(seen, ["قيد التأكيد", "قيد التوصيل", "تم التسليم"])
+        self.assertEqual(o.status, "delivered")
+        self.assertContains(self.client.get(reverse("orders")), "قيد التأكيد")

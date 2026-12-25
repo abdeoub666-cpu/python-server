@@ -9,7 +9,7 @@
 {% if imgs|length > 1 %}<div class="gallery-thumbs">{% for i in imgs %}<button type="button" class="gthumb" data-src="{% url 'product_image' i.pk %}"><img src="{% url 'product_image' i.pk %}" alt="" loading="lazy"></button>{% endfor %}</div>{% endif %}
 {% endwith %}
 <h1 style="font-size:28px;font-weight:800;margin-top:16px">{{ product.name }}</h1>
-<b style="font-size:24px;color:{{ store.display_color }}">{{ product.price }} دج</b>
+<b style="font-size:24px;color:{{ store.display_color }}">{{ product.price }} دج</b>{% if product.discount_percent %} <s class="oldp">{{ product.old_price }} دج</s> <span class="disc disc-inline">-{{ product.discount_percent }}%</span>{% endif %}
 {% if product.description %}<p style="margin-top:12px;color:var(--ink2);white-space:pre-line">{{ product.description }}</p>{% endif %}
 </div>
 <div>

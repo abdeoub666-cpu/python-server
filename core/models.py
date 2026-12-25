@@ -148,6 +148,7 @@ class Product(models.Model):
     description = models.TextField("الوصف", blank=True)
     price = models.PositiveIntegerField("السعر (دج)")
     image_url = models.URLField("رابط الصورة", blank=True, max_length=500)  # old field, no longer used in forms
+    old_price = models.PositiveIntegerField("السعر قبل التخفيض (اختياري)", null=True, blank=True)
     sizes = models.CharField("المقاسات", max_length=200, blank=True)
     active = models.BooleanField("ظاهر في المتجر", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -157,6 +158,12 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def discount_percent(self):
+        if self.old_price and self.old_price > self.price:
+            return round((self.old_price - self.price) * 100 / self.old_price)
+        return 0
 
     @property
     def size_list(self):
@@ -188,6 +195,13 @@ class Order(models.Model):
     commune = models.CharField(max_length=60)
     address = models.CharField(max_length=200, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=NEW)
+
+    # one-click flow: new -> confirming -> shipping -> delivered
+    FLOW = {NEW: (CONFIRMING, "قيد التأكيد"), CONFIRMING: (SHIPPING, "قيد التوصيل"), SHIPPING: (DELIVERED, "تم التسليم")}
+
+    @property
+    def next_step(self):
+        return self.FLOW.get(self.status)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
