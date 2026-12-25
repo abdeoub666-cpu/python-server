@@ -1,0 +1,20 @@
+{% extends "dash_base.html" %}
+{% block title %}القائمة السوداء | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>القائمة السوداء</h1></div>
+<div class="panel" style="max-width:640px">
+<p style="margin-bottom:16px">الأرقام هنا لا تستطيع إرسال طلبات إلى متجرك.</p>
+<form method="post" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.phone %}
+<button class="btn" type="submit">إضافة</button>
+</form>
+</div>
+<div class="panel" style="max-width:640px">
+{% if items %}
+<ul class="rank">{% for b in items %}
+<li><span dir="ltr">{{ b.phone }}</span>
+<form method="post" action="{% url 'blocked_delete' b.pk %}">{% csrf_token %}<button class="btn btn-danger btn-sm" type="submit">إزالة</button></form></li>
+{% endfor %}</ul>
+{% else %}<p class="empty">القائمة فارغة.</p>{% endif %}
+</div>
+{% endblock %}

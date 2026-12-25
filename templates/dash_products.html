@@ -1,0 +1,31 @@
+{% extends "dash_base.html" %}
+{% block title %}المنتجات | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>المنتجات</h1>
+{% if can_add %}<a class="btn" href="{% url 'product_new' %}">إضافة منتج</a>{% else %}<a class="btn btn-line" href="{% url 'plan' %}">وصلت للحد، رقِّ باقتك</a>{% endif %}
+</div>
+<div class="planbar">
+<span>باقتك: {{ store.plan_name }}</span>
+<span>{{ items|length }}{% if limit %} من {{ limit }}{% endif %} منتج{% if not limit %} (غير محدود){% endif %}</span>
+</div>
+<div class="panel">
+{% if items %}
+<div class="table-wrap"><table class="t" style="min-width:560px">
+<thead><tr><th></th><th>المنتج</th><th>السعر</th><th>الحالة</th><th></th></tr></thead>
+<tbody>
+{% for p in items %}
+<tr>
+<td>{% if p.image_url %}<img class="thumb" src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<div class="thumb"></div>{% endif %}</td>
+<td><b>{{ p.name }}</b></td>
+<td>{{ p.price }} دج</td>
+<td>{% if p.active %}<span class="badge b-delivered">ظاهر</span>{% else %}<span class="badge b-cancelled">مخفي</span>{% endif %}</td>
+<td><div class="inline">
+<a class="btn btn-line btn-sm" href="{% url 'product_edit' p.pk %}">تعديل</a>
+<form method="post" action="{% url 'product_delete' p.pk %}" onsubmit="return confirm('حذف هذا المنتج نهائياً؟')">{% csrf_token %}<button class="btn btn-danger btn-sm" type="submit">حذف</button></form>
+</div></td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}<p class="empty">لا توجد منتجات بعد. أضف أول منتج لمتجرك.</p>{% endif %}
+</div>
+{% endblock %}

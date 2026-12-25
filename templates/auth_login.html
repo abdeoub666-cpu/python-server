@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}دخول | Vance{% endblock %}
+{% block body %}
+<header class="site-head"><div class="wrap">{% include "_logo.html" %}<div class="head-actions"><a class="btn btn-line" href="{% url 'signup' %}">حساب جديد</a></div></div></header>
+<main class="auth"><div class="auth-box">
+<h1>تسجيل الدخول</h1>
+{% include "_messages.html" %}
+<form method="post" novalidate>{% csrf_token %}
+{% if form.non_field_errors %}{% for e in form.non_field_errors %}<p class="err" style="margin-bottom:12px">{{ e }}</p>{% endfor %}{% endif %}
+{% include "_field.html" with field=form.username %}
+{% include "_field.html" with field=form.password %}
+{% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
+<button class="btn btn-lg" type="submit" style="width:100%">دخول</button>
+</form>
+<p class="auth-foot">ليس عندك حساب؟ <a href="{% url 'signup' %}">أنشئ متجرك</a></p>
+</div></main>
+{% endblock %}

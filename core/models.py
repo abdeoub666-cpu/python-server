@@ -1,0 +1,199 @@
+import re
+from datetime import timedelta
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.utils import timezone
+
+HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+PLAN_FREE = "free"
+PLAN_WEEKLY = "weekly"
+PLAN_MONTHLY = "monthly"
+
+# One place that defines every plan limit. The views read these values,
+# so changing a number here changes the whole platform.
+PLANS = {
+    PLAN_FREE: {
+        "name": "المجانية", "price": "$0", "max_products": 5, "colors": 4,
+        "custom_color": False, "export": False, "blacklist": False,
+        "stats": 1, "days": None,
+    },
+    PLAN_WEEKLY: {
+        "name": "الأسبوعية", "price": "$1", "max_products": 30, "colors": 12,
+        "custom_color": False, "export": True, "blacklist": False,
+        "stats": 2, "days": 7,
+    },
+    PLAN_MONTHLY: {
+        "name": "الشهرية", "price": "$5", "max_products": None, "colors": 12,
+        "custom_color": True, "export": True, "blacklist": True,
+        "stats": 3, "days": 30,
+    },
+}
+
+PRESET_COLORS = [
+    ("#2563EB", "أزرق"), ("#15803D", "أخضر"), ("#7C3AED", "بنفسجي"),
+    ("#E11D48", "وردي"), ("#0F766E", "أخضر مزرق"), ("#C2410C", "برتقالي داكن"),
+    ("#0F172A", "أسود مزرق"), ("#B45309", "عنبري"), ("#BE185D", "فوشيا"),
+    ("#4338CA", "نيلي"), ("#0369A1", "أزرق سماوي"), ("#4D7C0F", "زيتوني"),
+]
+
+WILAYAS = [
+    "أدرار", "الشلف", "الأغواط", "أم البواقي", "باتنة", "بجاية", "بسكرة", "بشار",
+    "البليدة", "البويرة", "تمنراست", "تبسة", "تلمسان", "تيارت", "تيزي وزو", "الجزائر",
+    "الجلفة", "جيجل", "سطيف", "سعيدة", "سكيكدة", "سيدي بلعباس", "عنابة", "قالمة",
+    "قسنطينة", "المدية", "مستغانم", "المسيلة", "معسكر", "ورقلة", "وهران", "البيض",
+    "إليزي", "برج بوعريريج", "بومرداس", "الطارف", "تندوف", "تيسمسيلت", "الوادي",
+    "خنشلة", "سوق أهراس", "تيبازة", "ميلة", "عين الدفلى", "النعامة", "عين تموشنت",
+    "غرداية", "غليزان", "تيميمون", "برج باجي مختار", "أولاد جلال", "بني عباس",
+    "عين صالح", "عين قزام", "تقرت", "جانت", "المغير", "المنيعة",
+]
+WILAYA_CHOICES = [(f"{i:02d} - {name}", f"{i:02d} - {name}") for i, name in enumerate(WILAYAS, start=1)]
+
+
+class Store(models.Model):
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="store")
+    name = models.CharField("اسم المتجر", max_length=60)
+    slug = models.SlugField("رابط المتجر", max_length=40, unique=True)
+    color = models.CharField(max_length=7, default=PRESET_COLORS[0][0])
+    plan = models.CharField(max_length=10, choices=[(k, v["name"]) for k, v in PLANS.items()], default=PLAN_FREE)
+    plan_expires_at = models.DateTimeField(null=True, blank=True)
+    weekly_used = models.BooleanField("استعمل الباقة الأسبوعية", default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def effective_plan(self):
+        """The plan that really applies now. An expired paid plan counts as free."""
+        if self.plan != PLAN_FREE:
+            if not self.plan_expires_at or self.plan_expires_at <= timezone.now():
+                return PLAN_FREE
+        return self.plan
+
+    @property
+    def rules(self):
+        return PLANS[self.effective_plan]
+
+    @property
+    def plan_name(self):
+        return self.rules["name"]
+
+    @property
+    def days_left(self):
+        if self.effective_plan == PLAN_FREE or not self.plan_expires_at:
+            return None
+        return max(0, (self.plan_expires_at - timezone.now()).days + 1)
+
+    # ---- colors
+    def allowed_colors(self):
+        return PRESET_COLORS[: self.rules["colors"]]
+
+    def color_allowed(self, hex_value):
+        if not HEX_RE.match(hex_value or ""):
+            return False
+        if self.rules["custom_color"]:
+            return True
+        return hex_value.upper() in [c[0] for c in self.allowed_colors()]
+
+    @property
+    def display_color(self):
+        """Color used on the public store. Falls back to the default if the plan no longer allows it."""
+        return self.color if self.color_allowed(self.color) else PRESET_COLORS[0][0]
+
+    @property
+    def on_color(self):
+        """Readable text color (white or dark) on top of the store color."""
+        h = self.display_color.lstrip("#")
+        r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+        luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+        return "#0F172A" if luminance > 0.6 else "#FFFFFF"
+
+    # ---- products
+    def product_limit(self):
+        return self.rules["max_products"]
+
+    def can_add_product(self):
+        limit = self.product_limit()
+        return limit is None or self.products.count() < limit
+
+    # ---- plans
+    def activate(self, plan):
+        """Activate a paid plan (called by the admin after payment is confirmed)."""
+        now = timezone.now()
+        if plan == PLAN_WEEKLY:
+            if self.weekly_used:
+                raise ValueError("الباقة الأسبوعية تُستعمل مرة واحدة فقط لكل متجر.")
+            if self.effective_plan == PLAN_MONTHLY:
+                raise ValueError("المتجر مشترك حالياً في الباقة الشهرية.")
+            self.weekly_used = True
+            start = now
+        elif plan == PLAN_MONTHLY:
+            start = self.plan_expires_at if (self.effective_plan == PLAN_MONTHLY and self.plan_expires_at) else now
+        else:
+            raise ValueError("باقة غير معروفة.")
+        self.plan = plan
+        self.plan_expires_at = start + timedelta(days=PLANS[plan]["days"])
+        self.save()
+
+
+class Product(models.Model):
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="products")
+    name = models.CharField("اسم المنتج", max_length=120)
+    description = models.TextField("الوصف", blank=True)
+    price = models.PositiveIntegerField("السعر (دج)")
+    image_url = models.URLField("رابط الصورة", blank=True, max_length=500)
+    active = models.BooleanField("ظاهر في المتجر", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        # Second line of defense: the plan limit is enforced here, not only in the page.
+        if self._state.adding and not self.store.can_add_product():
+            raise ValidationError("وصلت إلى الحد الأقصى للمنتجات في باقتك.")
+        super().save(*args, **kwargs)
+
+
+class Order(models.Model):
+    NEW, CONFIRMING, SHIPPING, DELIVERED, CANCELLED, RETURNED = (
+        "new", "confirming", "shipping", "delivered", "cancelled", "returned")
+    STATUS_CHOICES = [
+        (NEW, "جديد"), (CONFIRMING, "قيد التأكيد"), (SHIPPING, "قيد التوصيل"),
+        (DELIVERED, "تم التسليم"), (CANCELLED, "ملغى"), (RETURNED, "مرتجع"),
+    ]
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="orders")
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name="orders")
+    product_name = models.CharField(max_length=120)
+    unit_price = models.PositiveIntegerField()
+    quantity = models.PositiveSmallIntegerField(default=1)
+    customer_name = models.CharField(max_length=80)
+    phone = models.CharField(max_length=10)
+    wilaya = models.CharField(max_length=40)
+    commune = models.CharField(max_length=60)
+    address = models.CharField(max_length=200, blank=True)
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=NEW)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    @property
+    def total(self):
+        return self.unit_price * self.quantity
+
+
+class BlockedPhone(models.Model):
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="blocked_phones")
+    phone = models.CharField(max_length=10)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("store", "phone")]
+        ordering = ["-created_at"]

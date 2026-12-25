@@ -1,0 +1,50 @@
+{% extends "dash_base.html" %}
+{% block title %}الرئيسية | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>مرحباً، {{ store.name }}</h1></div>
+
+<div class="planbar">
+<span>باقتك: {{ store.plan_name }}</span>
+{% if store.days_left %}<span>المتبقي: {{ store.days_left }} يوم</span>{% endif %}
+<a href="{% url 'plan' %}" style="margin-inline-start:auto;text-decoration:underline">تفاصيل الباقة</a>
+</div>
+
+<div class="panel"><h2>رابط متجرك</h2>
+<div class="link-box">{{ request.scheme }}://{{ request.get_host }}{% url 'storefront' store.slug %}</div></div>
+
+<div class="stats">
+<div class="stat"><small>طلبات اليوم</small><b>{{ today }}</b></div>
+<div class="stat"><small>كل الطلبات</small><b>{{ total }}</b></div>
+{% if level >= 2 %}
+<div class="stat"><small>طلبات هذا الشهر</small><b>{{ month }}</b></div>
+<div class="stat"><small>مبيعات مُسلَّمة (دج)</small><b>{{ revenue }}</b></div>
+{% endif %}
+</div>
+
+{% if level >= 2 %}
+<div class="panel"><h2>الطلبات حسب الحالة</h2>
+<ul class="rank">{% for label, n in statuses %}<li><span>{{ label }}</span><b>{{ n }}</b></li>{% endfor %}</ul></div>
+{% else %}
+<div class="lock">إحصائيات الشهر والحالات متاحة في الباقتين الأسبوعية والشهرية. <a href="{% url 'plan' %}">رقِّ باقتك</a></div>
+{% endif %}
+
+{% if level >= 3 %}
+<div class="two">
+<div class="panel"><h2>أكثر المنتجات طلباً</h2>
+{% if top_products %}<ul class="rank">{% for p in top_products %}<li><span>{{ p.product_name }}</span><b>{{ p.n }}</b></li>{% endfor %}</ul>{% else %}<p class="empty">لا توجد بيانات بعد.</p>{% endif %}</div>
+<div class="panel"><h2>أكثر الولايات طلباً</h2>
+{% if top_wilayas %}<ul class="rank">{% for w in top_wilayas %}<li><span>{{ w.wilaya }}</span><b>{{ w.n }}</b></li>{% endfor %}</ul>{% else %}<p class="empty">لا توجد بيانات بعد.</p>{% endif %}</div>
+</div>
+{% else %}
+<div class="lock">أكثر المنتجات والولايات طلباً متاحة في الباقة الشهرية. <a href="{% url 'plan' %}">رقِّ باقتك</a></div>
+{% endif %}
+
+<div class="panel"><h2>آخر الطلبات</h2>
+{% if recent %}
+<div class="table-wrap"><table class="t">
+<thead><tr><th>العميل</th><th>الهاتف</th><th>الولاية</th><th>المنتج</th><th>الحالة</th></tr></thead>
+<tbody>{% for o in recent %}<tr><td><b>{{ o.customer_name }}</b></td><td dir="ltr" style="text-align:right">{{ o.phone }}</td><td>{{ o.wilaya }}</td><td>{{ o.product_name }} × {{ o.quantity }}</td><td><span class="badge b-{{ o.status }}">{{ o.get_status_display }}</span></td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="empty">لا توجد طلبات بعد. شارك رابط متجرك لتصلك أول طلبية.</p>{% endif %}
+</div>
+{% endblock %}

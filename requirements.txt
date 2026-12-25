@@ -1,2 +1,5 @@
-Flask
+Django>=5.2,<6.0
 gunicorn
+whitenoise
+dj-database-url
+psycopg[binary]

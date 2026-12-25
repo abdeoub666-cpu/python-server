@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}أنشئ متجرك | Vance{% endblock %}
+{% block body %}
+<header class="site-head"><div class="wrap">{% include "_logo.html" %}<div class="head-actions"><a class="btn btn-line" href="{% url 'login' %}">دخول</a></div></div></header>
+<main class="auth"><div class="auth-box">
+<h1>أنشئ متجرك</h1>
+<p class="auth-foot">مجاناً، وبدون بطاقة بنكية.</p>
+<form method="post" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.store_name %}
+{% include "_field.html" with field=form.store_slug %}
+{% include "_field.html" with field=form.email %}
+{% include "_field.html" with field=form.password1 %}
+{% include "_field.html" with field=form.password2 %}
+<button class="btn btn-lg" type="submit" style="width:100%">إنشاء المتجر</button>
+</form>
+<p class="auth-foot">عندك حساب؟ <a href="{% url 'login' %}">سجّل الدخول</a></p>
+</div></main>
+{% endblock %}

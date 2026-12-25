@@ -1,0 +1,257 @@
+import csv
+from datetime import timedelta
+from functools import wraps
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model, login
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, Sum
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from .forms import BlockedPhoneForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
+from .models import PLANS, PRESET_COLORS, BlockedPhone, Order, Product, Store
+
+User = get_user_model()
+
+
+def store_view(view):
+    """Only a logged-in merchant with a store may enter. The store always comes from the login,
+    never from the address, so one merchant can never reach another merchant's data."""
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        store = getattr(request.user, "store", None)
+        if store is None:
+            return redirect("admin:index") if request.user.is_staff else redirect("signup")
+        request.store = store
+        return view(request, *args, **kwargs)
+
+    return login_required(wrapper)
+
+
+# ---------------------------------------------------------------- public site
+def home(request):
+    return render(request, "landing.html", {"plans": PLANS})
+
+
+def signup(request):
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+    form = SignupForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        with transaction.atomic():
+            user = User.objects.create_user(username=d["email"], email=d["email"], password=d["password1"])
+            Store.objects.create(owner=user, name=d["store_name"], slug=d["store_slug"])
+        login(request, user)
+        messages.success(request, "تم إنشاء متجرك! اختر لونه وأضف أول منتج.")
+        return redirect("store_settings")
+    return render(request, "auth_signup.html", {"form": form})
+
+
+# ---------------------------------------------------------------- dashboard
+@store_view
+def dashboard(request):
+    store = request.store
+    orders = store.orders.all()
+    now = timezone.localtime()
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = today_start.replace(day=1)
+    level = store.rules["stats"]
+    ctx = {
+        "store": store,
+        "level": level,
+        "total": orders.count(),
+        "today": orders.filter(created_at__gte=today_start).count(),
+        "recent": orders[:6],
+    }
+    if level >= 2:
+        ctx["month"] = orders.filter(created_at__gte=month_start).count()
+        by_status = dict(orders.values_list("status").annotate(n=Count("id")))
+        ctx["statuses"] = [(label, by_status.get(code, 0)) for code, label in Order.STATUS_CHOICES]
+        ctx["revenue"] = sum(o.total for o in orders.filter(status=Order.DELIVERED))
+    if level >= 3:
+        ctx["top_products"] = list(orders.values("product_name").annotate(n=Sum("quantity")).order_by("-n")[:5])
+        ctx["top_wilayas"] = list(orders.values("wilaya").annotate(n=Count("id")).order_by("-n")[:5])
+    return render(request, "dash_dashboard.html", ctx)
+
+
+@store_view
+def orders(request):
+    store = request.store
+    qs = store.orders.all()
+    status = request.GET.get("status", "")
+    if status in dict(Order.STATUS_CHOICES):
+        qs = qs.filter(status=status)
+    page = Paginator(qs, 25).get_page(request.GET.get("page"))
+    return render(request, "dash_orders.html", {
+        "store": store, "page": page, "status": status, "statuses": Order.STATUS_CHOICES,
+    })
+
+
+@store_view
+@require_POST
+def order_status(request, pk):
+    order = get_object_or_404(Order, pk=pk, store=request.store)
+    new = request.POST.get("status")
+    if new in dict(Order.STATUS_CHOICES):
+        order.status = new
+        order.save(update_fields=["status"])
+    return redirect(request.POST.get("next") if (request.POST.get("next") or "").startswith("/dashboard/") else "orders")
+
+
+def _csv_safe(value):
+    """Stops spreadsheet programs from running text that begins with = + - @ as a formula."""
+    value = str(value)
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
+@store_view
+def orders_export(request):
+    store = request.store
+    if not store.rules["export"]:
+        messages.error(request, "تصدير الطلبات متاح في الباقتين الأسبوعية والشهرية.")
+        return redirect("plan")
+    response = HttpResponse(content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = f'attachment; filename="orders-{store.slug}.csv"'
+    response.write("﻿")  # lets Excel read Arabic correctly
+    writer = csv.writer(response)
+    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "الكمية", "الإجمالي", "الحالة"])
+    for o in store.orders.all():
+        writer.writerow([
+            timezone.localtime(o.created_at).strftime("%Y-%m-%d %H:%M"), _csv_safe(o.customer_name), o.phone,
+            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), o.quantity, o.total,
+            o.get_status_display(),
+        ])
+    return response
+
+
+@store_view
+def products(request):
+    store = request.store
+    return render(request, "dash_products.html", {
+        "store": store, "items": store.products.all(), "limit": store.product_limit(),
+        "can_add": store.can_add_product(),
+    })
+
+
+@store_view
+def product_new(request):
+    store = request.store
+    if not store.can_add_product():
+        messages.error(request, "وصلت إلى الحد الأقصى للمنتجات في باقتك. رقِّ باقتك لإضافة المزيد.")
+        return redirect("plan")
+    form = ProductForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        product = form.save(commit=False)
+        product.store = store
+        product.save()
+        messages.success(request, "تمت إضافة المنتج.")
+        return redirect("products")
+    return render(request, "dash_product_form.html", {"store": store, "form": form, "title": "منتج جديد"})
+
+
+@store_view
+def product_edit(request, pk):
+    product = get_object_or_404(Product, pk=pk, store=request.store)
+    form = ProductForm(request.POST or None, instance=product)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "تم حفظ التعديلات.")
+        return redirect("products")
+    return render(request, "dash_product_form.html", {"store": request.store, "form": form, "title": "تعديل المنتج"})
+
+
+@store_view
+@require_POST
+def product_delete(request, pk):
+    get_object_or_404(Product, pk=pk, store=request.store).delete()
+    messages.success(request, "تم حذف المنتج.")
+    return redirect("products")
+
+
+@store_view
+def store_settings(request):
+    store = request.store
+    form = StoreSettingsForm(request.POST or None, instance=store)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "تم حفظ إعدادات المتجر.")
+        return redirect("store_settings")
+    allowed = {c[0] for c in store.allowed_colors()}
+    swatches = [{"hex": h, "name": n, "locked": h not in allowed} for h, n in PRESET_COLORS]
+    return render(request, "dash_settings.html", {
+        "store": store, "form": form, "swatches": swatches, "current": store.display_color,
+    })
+
+
+@store_view
+def plan_page(request):
+    store = request.store
+    return render(request, "dash_plan.html", {
+        "store": store, "plans": PLANS, "contact": settings.CONTACT_INFO,
+        "products_count": store.products.count(),
+    })
+
+
+@store_view
+def blocked(request):
+    store = request.store
+    if not store.rules["blacklist"]:
+        messages.error(request, "القائمة السوداء متاحة في الباقة الشهرية.")
+        return redirect("plan")
+    form = BlockedPhoneForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        BlockedPhone.objects.get_or_create(store=store, phone=form.cleaned_data["phone"])
+        messages.success(request, "تمت إضافة الرقم إلى القائمة السوداء.")
+        return redirect("blocked")
+    return render(request, "dash_blocked.html", {"store": store, "form": form, "items": store.blocked_phones.all()})
+
+
+@store_view
+@require_POST
+def blocked_delete(request, pk):
+    get_object_or_404(BlockedPhone, pk=pk, store=request.store).delete()
+    return redirect("blocked")
+
+
+# ---------------------------------------------------------------- public store
+def _store_or_404(slug):
+    return get_object_or_404(Store, slug=slug)
+
+
+def storefront(request, slug):
+    store = _store_or_404(slug)
+    return render(request, "shop_store.html", {"store": store, "items": store.products.filter(active=True)})
+
+
+def storefront_product(request, slug, pk):
+    store = _store_or_404(slug)
+    product = get_object_or_404(Product, pk=pk, store=store, active=True)
+    form = OrderForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        recent = Order.objects.filter(store=store, phone=d["phone"],
+                                      created_at__gte=timezone.now() - timedelta(hours=1)).count()
+        if store.rules["blacklist"] and BlockedPhone.objects.filter(store=store, phone=d["phone"]).exists():
+            form.add_error("phone", "لا يمكن قبول طلب من هذا الرقم.")
+        elif recent >= 3:
+            form.add_error("phone", "أرسلت عدة طلبات مؤخراً. حاول لاحقاً أو انتظر اتصال المتجر.")
+        else:
+            Order.objects.create(
+                store=store, product=product, product_name=product.name, unit_price=product.price,
+                quantity=d["quantity"], customer_name=d["customer_name"].strip(), phone=d["phone"],
+                wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
+            )
+            return redirect("storefront_thanks", slug=store.slug)
+    return render(request, "shop_product.html", {"store": store, "product": product, "form": form})
+
+
+def storefront_thanks(request, slug):
+    return render(request, "shop_thanks.html", {"store": _store_or_404(slug)})

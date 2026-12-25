@@ -1,0 +1,19 @@
+{% extends "shop_base.html" %}
+{% block title %}{{ store.name }}{% endblock %}
+{% block content %}
+<h1 style="font-size:30px;font-weight:800">{{ store.name }}</h1>
+{% if items %}
+<div class="products">
+{% for p in items %}
+<article class="pcard">
+<a class="pimg" href="{% url 'storefront_product' store.slug p.pk %}">{% if p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}</a>
+<div class="pbody">
+<h2 style="font-size:18px;font-weight:700">{{ p.name }}</h2>
+<b style="font-size:18px;color:{{ store.display_color }}">{{ p.price }} دج</b>
+<a class="btn" style="background:{{ store.display_color }};color:{{ store.on_color }}" href="{% url 'storefront_product' store.slug p.pk %}">اطلب الآن</a>
+</div>
+</article>
+{% endfor %}
+</div>
+{% else %}<p class="empty">لا توجد منتجات في هذا المتجر بعد.</p>{% endif %}
+{% endblock %}

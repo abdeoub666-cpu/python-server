@@ -1,0 +1,74 @@
+{% extends "dash_base.html" %}
+{% block title %}إعدادات المتجر | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>إعدادات المتجر</h1></div>
+<div class="settings-grid">
+<div class="panel">
+<form method="post" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.name %}
+<div class="field">
+<label>لون المتجر</label>
+<p class="auth-foot">باقتك: <b>{{ store.plan_name }}</b> · {% if store.rules.custom_color %}أي لون تختاره{% else %}{{ store.rules.colors }} ألوان{% endif %}</p>
+<input type="hidden" name="color" id="colorValue" value="{{ current }}">
+<div class="swatches">
+{% for s in swatches %}
+<button type="button" class="sw{% if s.hex == current %} on{% endif %}" data-color="{{ s.hex }}" style="background:{{ s.hex }}"
+ aria-label="{{ s.name }}{% if s.locked %} (غير متاح في باقتك){% endif %}" aria-pressed="{% if s.hex == current %}true{% else %}false{% endif %}" {% if s.locked %}disabled{% endif %}>
+{% if s.locked %}<span class="lk" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></span>{% endif %}
+</button>
+{% endfor %}
+</div>
+{% if store.rules.custom_color %}
+<div class="row" style="align-items:center;margin-top:12px">
+<input type="color" id="customColor" value="{{ current|lower }}" aria-label="اختر لوناً مخصصاً" style="width:56px;height:44px;padding:4px;border:1px solid #CBD5E1;border-radius:10px;background:#fff;cursor:pointer">
+<label for="customColor" style="font-weight:600">أو اختر أي لون تريده</label>
+</div>
+{% else %}
+<div class="lock" style="margin-top:12px">اختيار أي لون متاح في الباقة الشهرية. <a href="{% url 'plan' %}">رقِّ باقتك</a></div>
+{% endif %}
+{% for e in form.color.errors %}<p class="err">{{ e }}</p>{% endfor %}
+</div>
+<button class="btn btn-lg" type="submit">حفظ</button>
+</form>
+</div>
+<div class="preview">
+<p class="auth-foot" style="margin-bottom:8px">معاينة متجرك</p>
+<div class="mock">
+<div id="pvBar" style="background:{{ current }};color:{{ store.on_color }};padding:14px 20px;font-weight:800;font-size:18px">{{ store.name }}</div>
+<div style="padding:20px;display:flex;flex-direction:column;gap:14px">
+<div class="pimg" style="border-radius:12px;height:150px">صورة المنتج</div>
+<div style="display:flex;justify-content:space-between"><b>اسم المنتج</b><b id="pvPrice" style="color:{{ current }}">2500 دج</b></div>
+<span id="pvBtn" class="btn" style="background:{{ current }};color:{{ store.on_color }}">اطلب الآن</span>
+</div></div>
+</div>
+</div>
+<script>
+(function () {
+  var value = document.getElementById('colorValue');
+  var bar = document.getElementById('pvBar'), price = document.getElementById('pvPrice'), btn = document.getElementById('pvBtn');
+  function text(hex) {
+    var r = parseInt(hex.substr(1, 2), 16), g = parseInt(hex.substr(3, 2), 16), b = parseInt(hex.substr(5, 2), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6 ? '#0F172A' : '#FFFFFF';
+  }
+  function setColor(hex) {
+    value.value = hex.toUpperCase();
+    bar.style.background = hex; bar.style.color = text(hex);
+    btn.style.background = hex; btn.style.color = text(hex);
+    price.style.color = hex;
+  }
+  document.querySelectorAll('.sw').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+      b.classList.add('on'); b.setAttribute('aria-pressed', 'true');
+      setColor(b.dataset.color);
+      var c = document.getElementById('customColor'); if (c) c.value = b.dataset.color.toLowerCase();
+    });
+  });
+  var custom = document.getElementById('customColor');
+  if (custom) custom.addEventListener('input', function () {
+    document.querySelectorAll('.sw').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); });
+    setColor(custom.value);
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Vance | ابنِ متجرك الإلكتروني{% endblock %}
+{% block body %}
+<header class="site-head"><div class="wrap">
+{% include "_logo.html" with animate=True %}
+<nav class="nav-links"><a href="#features">المميزات</a><a href="#how">كيف تبدأ</a><a href="#pricing">الباقات</a></nav>
+<div class="head-actions">
+{% if user.is_authenticated %}<a class="btn" href="{% url 'dashboard' %}">لوحة التحكم</a>
+{% else %}<a class="btn btn-line" href="{% url 'login' %}">دخول</a><a class="btn" href="{% url 'signup' %}">ابدأ الآن</a>{% endif %}
+</div></div></header>
+
+<section class="hero"><div class="wrap">
+<div class="hero-text">
+<span class="pill">منصة التجارة الإلكترونية</span>
+<h1>ابنِ متجرك الإلكتروني وأدِره بكل سهولة</h1>
+<p class="lead">أنشئ متجرك، أضف منتجاتك، واستقبل طلبات زبائنك، وتابع كل شيء من لوحة تحكم واحدة بسيطة وواضحة.</p>
+<div class="row"><a class="btn btn-lg" href="{% url 'signup' %}">أنشئ متجرك الآن</a><a class="btn btn-lg btn-line" href="#how">شاهد كيف يعمل</a></div>
+<div class="checks"><span>{% include "_check.html" %}واجهة عربية بالكامل</span><span>{% include "_check.html" %}الدفع عند الاستلام</span><span>{% include "_check.html" %}لوحة تحكم بسيطة</span></div>
+</div>
+<div class="hero-card"><div class="mock">
+<div class="mock-head"><span>لوحة الطلبات</span><span>مثال توضيحي</span></div>
+<div class="mock-stats">
+<div class="stat"><small>طلبات اليوم</small><b>24</b></div>
+<div class="stat"><small>قيد التأكيد</small><b>9</b></div>
+<div class="stat"><small>قيد التوصيل</small><b>6</b></div>
+</div>
+<div class="table-wrap" style="padding:0 20px 20px"><table class="t" style="min-width:380px">
+<thead><tr><th>العميل</th><th>الولاية</th><th>المنتج</th><th>الحالة</th></tr></thead>
+<tbody>
+<tr><td><b>أمين ب.</b></td><td>سطيف</td><td>حذاء رياضي</td><td><span class="badge b-new">جديد</span></td></tr>
+<tr><td><b>سارة م.</b></td><td>الجزائر</td><td>حقيبة يد</td><td><span class="badge b-confirming">قيد التأكيد</span></td></tr>
+<tr><td><b>يوسف ع.</b></td><td>وهران</td><td>ساعة يد</td><td><span class="badge b-shipping">قيد التوصيل</span></td></tr>
+<tr><td><b>ليلى ك.</b></td><td>قسنطينة</td><td>عطر</td><td><span class="badge b-delivered">تم التسليم</span></td></tr>
+</tbody></table></div>
+</div></div>
+</div></section>
+
+<section class="section" id="features"><div class="wrap">
+<div class="sec-head"><span class="eyebrow">المميزات</span><h2>كل ما يحتاجه متجرك في مكان واحد</h2><p>أدوات بسيطة صُمّمت لتاجر يريد أن يبدأ البيع بسرعة، دون تعقيد تقني.</p></div>
+<div class="grid3">
+<div class="card"><div class="ico">{% include "_check.html" %}</div><h3>متجر جاهز بسرعة</h3><p>تنشئ متجرك في دقائق، ويظهر بشكل مرتب على الهاتف والحاسوب.</p></div>
+<div class="card"><div class="ico">{% include "_check.html" %}</div><h3>لوحة طلبات واضحة</h3><p>تابع كل طلب من لحظة وصوله حتى التسليم، وغيّر حالته بضغطة واحدة.</p></div>
+<div class="card"><div class="ico">{% include "_check.html" %}</div><h3>الدفع عند الاستلام</h3><p>طريقة الدفع الأكثر انتشاراً، مع حالة تأكيد هاتفي قبل الشحن لتقليل الطلبات الوهمية.</p></div>
+<div class="card"><div class="ico">{% include "_check.html" %}</div><h3>الولايات والبلديات</h3><p>قائمة الولايات جاهزة في نموذج الطلب بدل الكتابة الحرة، فتقل الأخطاء ويسهل التوصيل.</p></div>
+<div class="card"><div class="ico">{% include "_check.html" %}</div><h3>إحصائيات المبيعات</h3><p>أرقام اليوم والشهر، وأكثر المنتجات والولايات طلباً، لتعرف ما ينجح في متجرك.</p></div>
+<div class="card"><div class="ico">{% include "_check.html" %}</div><h3>لون متجرك بيدك</h3><p>اختر لون متجرك ليظهر بهويتك الخاصة، وفي الباقة الشهرية أي لون تريد.</p></div>
+</div></div></section>
+
+<section class="section alt" id="how"><div class="wrap">
+<div class="sec-head"><span class="eyebrow">كيف تبدأ</span><h2>ثلاث خطوات وتبدأ البيع</h2></div>
+<div class="grid3">
+<div class="card"><div class="num">1</div><h3>أنشئ حسابك ومتجرك</h3><p>سجّل واختر اسم متجرك ورابطه، ويكون جاهزاً في دقائق.</p></div>
+<div class="card"><div class="num">2</div><h3>أضف منتجاتك واختر اللون</h3><p>أضف الأسماء والأسعار، ثم اختر الشكل الذي يناسب علامتك.</p></div>
+<div class="card"><div class="num">3</div><h3>استقبل الطلبات وأدِرها</h3><p>تصل طلبات زبائنك إلى لوحتك، فتؤكدها وتشحنها وتتابع مبيعاتك.</p></div>
+</div></div></section>
+
+<section class="section" id="pricing"><div class="wrap">
+<div class="sec-head"><span class="eyebrow">الباقات</span><h2>اختر الباقة التي تناسبك</h2><p>ابدأ مجاناً، وطوّر متجرك عندما تحتاج مميزات أكثر.</p></div>
+<div class="plans">
+<div class="plan"><div><h3>الباقة المجانية</h3><p class="sub">للتجربة والبداية</p></div>
+<div class="price"><b>$0</b><span>مجاناً</span></div>
+<ul>
+<li>{% include "_check.html" %}5 منتجات فقط</li><li>{% include "_check.html" %}لوحة الطلبات وتغيير الحالات</li>
+<li>{% include "_check.html" %}إحصائيات أساسية (عدد الطلبات)</li><li>{% include "_check.html" %}4 ألوان جاهزة لمتجرك</li>
+</ul><a class="btn btn-line" href="{% url 'signup' %}">ابدأ مجاناً</a></div>
+
+<div class="plan"><div><h3>الباقة الأسبوعية</h3><p class="sub">لتجربة مميزات أكثر</p></div>
+<div class="price"><b>$1</b><span>أسبوع واحد · مرة واحدة</span></div>
+<ul>
+<li>{% include "_check.html" %}30 منتجاً</li><li>{% include "_check.html" %}إحصائيات اليوم والشهر</li>
+<li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li><li>{% include "_check.html" %}12 لوناً لمتجرك</li>
+</ul><a class="btn btn-line" href="{% url 'signup' %}">ابدأ ثم اشترك</a></div>
+
+<div class="plan best"><div><span class="tag">الأقوى</span><h3>الباقة الشهرية</h3><p class="sub">بكل المميزات القوية</p></div>
+<div class="price"><b>$5</b><span>لمدة 30 يوماً</span></div>
+<ul>
+<li>{% include "_check.html" %}منتجات غير محدودة</li><li>{% include "_check.html" %}إحصائيات كاملة (أكثر المنتجات والولايات طلباً)</li>
+<li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li><li>{% include "_check.html" %}قائمة سوداء للأرقام المزعجة</li>
+<li>{% include "_check.html" %}أي لون تختاره لمتجرك</li>
+</ul><a class="btn" href="{% url 'signup' %}">ابدأ ثم اشترك</a></div>
+</div></div></section>
+
+<section class="cta-band"><div class="wrap">
+<h2>جاهز لإطلاق متجرك؟</h2><p>ابدأ الآن، وسنرافقك من أول منتج حتى أول طلب.</p>
+<a class="btn btn-lg" href="{% url 'signup' %}">أنشئ متجرك الآن</a>
+</div></section>
+
+<footer class="site-foot"><div class="wrap"><b>Vance</b><span>© 2026 Vance. جميع الحقوق محفوظة.</span></div></footer>
+{% endblock %}

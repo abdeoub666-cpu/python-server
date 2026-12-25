@@ -1,0 +1,44 @@
+{% extends "dash_base.html" %}
+{% block title %}الطلبات | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>الطلبات</h1>
+{% if store.rules.export %}<a class="btn btn-line" href="{% url 'orders_export' %}">تصدير إلى Excel</a>{% else %}<a class="btn btn-line" href="{% url 'plan' %}">تصدير Excel (باقة أعلى)</a>{% endif %}
+</div>
+<div class="filters">
+<a href="{% url 'orders' %}" class="{% if not status %}on{% endif %}">الكل</a>
+{% for code, label in statuses %}<a href="?status={{ code }}" class="{% if status == code %}on{% endif %}">{{ label }}</a>{% endfor %}
+</div>
+<div class="panel">
+{% if page.object_list %}
+<div class="table-wrap"><table class="t" style="min-width:760px">
+<thead><tr><th>التاريخ</th><th>العميل</th><th>الهاتف</th><th>الولاية / البلدية</th><th>المنتج</th><th>الإجمالي</th><th>الحالة</th></tr></thead>
+<tbody>
+{% for o in page.object_list %}
+<tr>
+<td>{{ o.created_at|date:"Y/m/d H:i" }}</td>
+<td><b>{{ o.customer_name }}</b>{% if o.address %}<br><small>{{ o.address }}</small>{% endif %}</td>
+<td dir="ltr" style="text-align:right">{{ o.phone }}</td>
+<td>{{ o.wilaya }}<br><small>{{ o.commune }}</small></td>
+<td>{{ o.product_name }} × {{ o.quantity }}</td>
+<td>{{ o.total }} دج</td>
+<td>
+<form method="post" action="{% url 'order_status' o.pk %}" class="inline">{% csrf_token %}
+<input type="hidden" name="next" value="{{ request.get_full_path }}">
+<select name="status" aria-label="حالة الطلب" onchange="this.form.submit()">
+{% for code, label in statuses %}<option value="{{ code }}" {% if o.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+</select>
+<noscript><button class="btn btn-sm" type="submit">حفظ</button></noscript>
+</form>
+</td>
+</tr>
+{% endfor %}
+</tbody></table></div>
+{% if page.paginator.num_pages > 1 %}
+<div class="pager" style="margin-top:16px">
+{% if page.has_previous %}<a class="btn btn-line btn-sm" href="?page={{ page.previous_page_number }}{% if status %}&status={{ status }}{% endif %}">السابق</a>{% endif %}
+<span>{{ page.number }} / {{ page.paginator.num_pages }}</span>
+{% if page.has_next %}<a class="btn btn-line btn-sm" href="?page={{ page.next_page_number }}{% if status %}&status={{ status }}{% endif %}">التالي</a>{% endif %}
+</div>{% endif %}
+{% else %}<p class="empty">لا توجد طلبات.</p>{% endif %}
+</div>
+{% endblock %}

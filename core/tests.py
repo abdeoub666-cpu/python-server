@@ -1,0 +1,298 @@
+from datetime import timedelta
+
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import PLAN_FREE, PLAN_MONTHLY, PLAN_WEEKLY, BlockedPhone, Order, Product, Store
+
+User = get_user_model()
+
+
+def make_store(email="a@test.com", slug="shop-a", password="Str0ng-pass-123"):
+    user = User.objects.create_user(username=email, email=email, password=password)
+    return Store.objects.create(owner=user, name=f"Store {slug}", slug=slug), user
+
+
+ORDER_DATA = {
+    "customer_name": "أمين", "phone": "0551234567", "wilaya": "19 - سطيف",
+    "commune": "سطيف", "address": "", "quantity": 1,
+}
+
+
+class SignupTests(TestCase):
+    def test_signup_creates_user_and_store(self):
+        r = self.client.post(reverse("signup"), {
+            "store_name": "متجري", "store_slug": "my-shop", "email": "New@Test.com",
+            "password1": "Str0ng-pass-123", "password2": "Str0ng-pass-123"})
+        self.assertRedirects(r, reverse("store_settings"))
+        store = Store.objects.get(slug="my-shop")
+        self.assertEqual(store.owner.email, "new@test.com")
+        self.assertEqual(store.effective_plan, PLAN_FREE)
+
+    def test_bad_slug_duplicate_and_weak_password_rejected(self):
+        make_store(slug="taken")
+        base = {"store_name": "x", "email": "b@test.com", "password1": "Str0ng-pass-123", "password2": "Str0ng-pass-123"}
+        for slug in ("taken", "Bad Slug", "ab", "-x-"):
+            r = self.client.post(reverse("signup"), {**base, "store_slug": slug})
+            self.assertEqual(r.status_code, 200, slug)
+        r = self.client.post(reverse("signup"), {**base, "store_slug": "okay", "password1": "123", "password2": "123"})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Store.objects.filter(slug="okay").exists())
+
+
+class ProductLimitTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.force_login(self.user)
+
+    def add(self, i):
+        return self.client.post(reverse("product_new"), {"name": f"P{i}", "price": 100, "active": "on"})
+
+    def test_free_plan_stops_at_5(self):
+        for i in range(5):
+            self.assertRedirects(self.add(i), reverse("products"))
+        self.assertRedirects(self.add(6), reverse("plan"))
+        self.assertEqual(self.store.products.count(), 5)
+
+    def test_limit_also_enforced_in_model(self):
+        for i in range(5):
+            Product.objects.create(store=self.store, name=f"P{i}", price=1)
+        with self.assertRaises(ValidationError):
+            Product.objects.create(store=self.store, name="extra", price=1)
+
+    def test_weekly_30_and_monthly_unlimited(self):
+        self.store.activate(PLAN_WEEKLY)
+        self.assertEqual(self.store.product_limit(), 30)
+        for i in range(30):
+            Product.objects.create(store=self.store, name=f"P{i}", price=1)
+        with self.assertRaises(ValidationError):
+            Product.objects.create(store=self.store, name="x", price=1)
+        self.store.activate(PLAN_MONTHLY)
+        Product.objects.create(store=self.store, name="more", price=1)
+        self.assertIsNone(self.store.product_limit())
+
+    def test_price_must_be_positive(self):
+        r = self.client.post(reverse("product_new"), {"name": "x", "price": 0})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+
+
+class IsolationTests(TestCase):
+    """One merchant must never see or change another merchant's data."""
+
+    def setUp(self):
+        self.a, self.ua = make_store("a@test.com", "shop-a")
+        self.b, self.ub = make_store("b@test.com", "shop-b")
+        self.pb = Product.objects.create(store=self.b, name="B product", price=500)
+        self.ob = Order.objects.create(store=self.b, product=self.pb, product_name="B product", unit_price=500,
+                                       customer_name="زبون", phone="0551111111", wilaya="16 - الجزائر", commune="x")
+        self.client.force_login(self.ua)
+
+    def test_cannot_edit_delete_or_change_status_of_other_store(self):
+        self.assertEqual(self.client.get(reverse("product_edit", args=[self.pb.pk])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("product_delete", args=[self.pb.pk])).status_code, 404)
+        r = self.client.post(reverse("order_status", args=[self.ob.pk]), {"status": "delivered"})
+        self.assertEqual(r.status_code, 404)
+        self.ob.refresh_from_db()
+        self.assertEqual(self.ob.status, Order.NEW)
+        self.assertTrue(Product.objects.filter(pk=self.pb.pk).exists())
+
+    def test_orders_page_and_export_show_only_own_orders(self):
+        self.assertNotContains(self.client.get(reverse("orders")), "زبون")
+        self.a.activate(PLAN_WEEKLY)
+        self.assertNotContains(self.client.get(reverse("orders_export")), "زبون")
+
+    def test_dashboard_requires_login(self):
+        self.client.logout()
+        for name in ("dashboard", "orders", "products", "store_settings", "plan"):
+            r = self.client.get(reverse(name))
+            self.assertEqual(r.status_code, 302, name)
+            self.assertIn("/login/", r["Location"])
+
+
+class ColorTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.force_login(self.user)
+
+    def save_color(self, color):
+        return self.client.post(reverse("store_settings"), {"name": "N", "color": color})
+
+    def test_free_allows_only_first_4(self):
+        self.assertRedirects(self.save_color("#E11D48"), reverse("store_settings"))  # 4th
+        self.assertEqual(self.save_color("#0F172A").status_code, 200)  # 7th: locked
+        self.assertEqual(self.save_color("#123456").status_code, 200)  # custom: locked
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.color, "#E11D48")
+
+    def test_weekly_allows_12_but_no_custom(self):
+        self.store.activate(PLAN_WEEKLY)
+        self.assertRedirects(self.save_color("#4D7C0F"), reverse("store_settings"))
+        self.assertEqual(self.save_color("#123456").status_code, 200)
+
+    def test_monthly_allows_custom_and_rejects_garbage(self):
+        self.store.activate(PLAN_MONTHLY)
+        self.assertRedirects(self.save_color("#123456"), reverse("store_settings"))
+        for bad in ("red", "#12345", "#GGGGGG", "javascript:alert(1)", "#123456;x"):
+            self.assertEqual(self.save_color(bad).status_code, 200, bad)
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.color, "#123456")
+
+    def test_color_falls_back_after_plan_expires(self):
+        self.store.activate(PLAN_MONTHLY)
+        self.save_color("#123456")
+        Store.objects.filter(pk=self.store.pk).update(plan_expires_at=timezone.now() - timedelta(days=1))
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.effective_plan, PLAN_FREE)
+        self.assertEqual(self.store.display_color, "#2563EB")
+
+
+class PlanTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+
+    def test_weekly_only_once(self):
+        self.store.activate(PLAN_WEEKLY)
+        self.assertEqual(self.store.days_left, 7)
+        Store.objects.filter(pk=self.store.pk).update(plan_expires_at=timezone.now() - timedelta(seconds=1))
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.effective_plan, PLAN_FREE)
+        with self.assertRaises(ValueError):
+            self.store.activate(PLAN_WEEKLY)
+
+    def test_monthly_renewal_extends_not_resets(self):
+        self.store.activate(PLAN_MONTHLY)
+        first = self.store.plan_expires_at
+        self.store.activate(PLAN_MONTHLY)
+        self.assertEqual(self.store.plan_expires_at, first + timedelta(days=30))
+
+    def test_weekly_cannot_replace_active_monthly(self):
+        self.store.activate(PLAN_MONTHLY)
+        with self.assertRaises(ValueError):
+            self.store.activate(PLAN_WEEKLY)
+
+    def test_paid_plan_without_expiry_counts_as_free(self):
+        Store.objects.filter(pk=self.store.pk).update(plan=PLAN_MONTHLY, plan_expires_at=None)
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.effective_plan, PLAN_FREE)
+
+    def test_export_and_blacklist_gated(self):
+        self.client.force_login(self.user)
+        self.assertRedirects(self.client.get(reverse("orders_export")), reverse("plan"))
+        self.assertRedirects(self.client.get(reverse("blocked")), reverse("plan"))
+        self.store.activate(PLAN_WEEKLY)
+        self.assertEqual(self.client.get(reverse("orders_export")).status_code, 200)
+        self.assertRedirects(self.client.get(reverse("blocked")), reverse("plan"))
+
+
+class StorefrontTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.p = Product.objects.create(store=self.store, name="حذاء", price=2500)
+        self.hidden = Product.objects.create(store=self.store, name="مخفي", price=1, active=False)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+
+    def test_public_pages(self):
+        r = self.client.get(reverse("storefront", args=[self.store.slug]))
+        self.assertContains(r, "حذاء")
+        self.assertNotContains(r, "مخفي")
+        self.assertEqual(self.client.get(reverse("storefront_product", args=[self.store.slug, self.hidden.pk])).status_code, 404)
+        self.assertEqual(self.client.get("/s/nope/").status_code, 404)
+
+    def test_order_is_saved_with_snapshot_price(self):
+        r = self.client.post(self.url, ORDER_DATA)
+        self.assertRedirects(r, reverse("storefront_thanks", args=[self.store.slug]))
+        o = Order.objects.get()
+        self.assertEqual((o.product_name, o.unit_price, o.total, o.status), ("حذاء", 2500, 2500, Order.NEW))
+        self.p.price = 9999
+        self.p.save()
+        o.refresh_from_db()
+        self.assertEqual(o.unit_price, 2500)
+
+    def test_bad_input_rejected(self):
+        for change in ({"phone": "12345"}, {"phone": "0451234567"}, {"wilaya": "99 - x"}, {"wilaya": ""},
+                       {"quantity": 0}, {"quantity": 500}, {"customer_name": ""}, {"commune": ""}):
+            r = self.client.post(self.url, {**ORDER_DATA, **change})
+            self.assertEqual(r.status_code, 200, change)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_phone_spaces_are_normalized(self):
+        self.client.post(self.url, {**ORDER_DATA, "phone": "05 51 23 45 67"})
+        self.assertEqual(Order.objects.get().phone, "0551234567")
+
+    def test_order_cannot_target_other_stores_product(self):
+        other, _ = make_store("c@test.com", "shop-c")
+        url = reverse("storefront_product", args=[other.slug, self.p.pk])
+        self.assertEqual(self.client.post(url, ORDER_DATA).status_code, 404)
+
+    def test_rate_limit_per_phone(self):
+        for _ in range(3):
+            self.assertEqual(self.client.post(self.url, ORDER_DATA).status_code, 302)
+        self.assertEqual(self.client.post(self.url, ORDER_DATA).status_code, 200)
+        self.assertEqual(Order.objects.count(), 3)
+
+    def test_blacklist_only_works_on_monthly(self):
+        BlockedPhone.objects.create(store=self.store, phone="0551234567")
+        self.assertEqual(self.client.post(self.url, ORDER_DATA).status_code, 302)  # free plan: ignored
+        self.store.activate(PLAN_MONTHLY)
+        self.assertEqual(self.client.post(self.url, ORDER_DATA).status_code, 200)
+
+    def test_html_in_input_is_escaped(self):
+        self.client.post(self.url, {**ORDER_DATA, "customer_name": "<script>alert(1)</script>"})
+        self.client.force_login(self.user)
+        self.assertNotContains(self.client.get(reverse("orders")), "<script>alert(1)</script>")
+
+
+class DashboardTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.force_login(self.user)
+        p = Product.objects.create(store=self.store, name="سلعة", price=100)
+        for i in range(3):
+            Order.objects.create(store=self.store, product=p, product_name="سلعة", unit_price=100, quantity=2,
+                                 customer_name="ز", phone="0551111111", wilaya="16 - الجزائر", commune="x",
+                                 status=Order.DELIVERED if i == 0 else Order.NEW)
+
+    def test_stats_levels(self):
+        r = self.client.get(reverse("dashboard"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["total"], 3)
+        self.assertNotIn("month", r.context)
+        self.store.activate(PLAN_WEEKLY)
+        r = self.client.get(reverse("dashboard"))
+        self.assertEqual(r.context["month"], 3)
+        self.assertEqual(r.context["revenue"], 200)
+        self.assertNotIn("top_products", r.context)
+
+    def test_monthly_full_stats_and_pages_render(self):
+        self.store.plan = PLAN_MONTHLY
+        self.store.plan_expires_at = timezone.now() + timedelta(days=5)
+        self.store.save()
+        r = self.client.get(reverse("dashboard"))
+        self.assertEqual(r.context["top_products"][0]["n"], 6)
+        for name in ("orders", "products", "store_settings", "plan", "blocked", "product_new"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
+
+    def test_status_change_and_csv_formula_protection(self):
+        self.store.activate(PLAN_WEEKLY)
+        o = Order.objects.first()
+        o.customer_name = "=HYPERLINK(\"http://x\")"
+        o.save()
+        self.client.post(reverse("order_status", args=[o.pk]), {"status": "shipping"})
+        o.refresh_from_db()
+        self.assertEqual(o.status, "shipping")
+        self.client.post(reverse("order_status", args=[o.pk]), {"status": "hacked"})
+        o.refresh_from_db()
+        self.assertEqual(o.status, "shipping")
+        body = self.client.get(reverse("orders_export")).content.decode("utf-8-sig")
+        self.assertIn("'=HYPERLINK", body)
+
+    def test_landing_and_login_pages(self):
+        self.client.logout()
+        for name in ("home", "signup", "login"):
+            self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
+        r = self.client.post(reverse("login"), {"username": "a@test.com", "password": "Str0ng-pass-123"})
+        self.assertRedirects(r, reverse("dashboard"))

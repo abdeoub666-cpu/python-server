@@ -1,0 +1,12 @@
+{% extends "dash_base.html" %}
+{% block title %}{{ title }} | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ title }}</h1><a class="btn btn-line" href="{% url 'products' %}">رجوع</a></div>
+<div class="panel" style="max-width:640px">
+<form method="post" novalidate>{% csrf_token %}
+{% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
+<p class="auth-foot" style="margin-bottom:16px">الصورة: الصق رابط صورة موجود على الإنترنت. رفع الصور من جهازك سنضيفه لاحقاً مع تخزين دائم.</p>
+<button class="btn btn-lg" type="submit">حفظ</button>
+</form>
+</div>
+{% endblock %}
