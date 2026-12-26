@@ -1,6 +1,9 @@
 from django.contrib import admin, messages
 
-from .models import PLAN_MONTHLY, PLAN_WEEKLY, BlockedPhone, Order, Product, Store
+from django.utils import timezone
+from datetime import timedelta
+
+from .models import PLAN_FREE, PLAN_MONTHLY, PLAN_WEEKLY, PLANS, BlockedPhone, Order, Product, Store
 
 
 @admin.register(Store)
@@ -9,6 +12,15 @@ class StoreAdmin(admin.ModelAdmin):
     search_fields = ("name", "slug", "owner__email")
     list_filter = ("plan",)
     actions = ["activate_weekly", "activate_monthly"]
+
+    def save_model(self, request, obj, form, change):
+        """If the admin picks a paid plan by hand and forgets the end date, set it automatically."""
+        if obj.plan != PLAN_FREE and (not obj.plan_expires_at or obj.plan_expires_at <= timezone.now()):
+            obj.plan_expires_at = timezone.now() + timedelta(days=PLANS[obj.plan]["days"])
+            if obj.plan == PLAN_WEEKLY:
+                obj.weekly_used = True
+            self.message_user(request, f"تم ضبط تاريخ انتهاء الباقة تلقائياً: {PLANS[obj.plan]['days']} يوماً من الآن.", messages.INFO)
+        super().save_model(request, obj, form, change)
 
     def _activate(self, request, queryset, plan):
         for store in queryset:

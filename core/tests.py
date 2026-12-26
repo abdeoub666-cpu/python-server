@@ -432,3 +432,17 @@ class DiscountAndFlowTests(TestCase):
         self.assertEqual(seen, ["قيد التأكيد", "قيد التوصيل", "تم التسليم"])
         self.assertEqual(o.status, "delivered")
         self.assertContains(self.client.get(reverse("orders")), "قيد التأكيد")
+
+
+class AdminManualPlanTests(TestCase):
+    def test_manual_paid_plan_without_date_gets_expiry(self):
+        store, _ = make_store()
+        admin_user = User.objects.create_superuser("admin", "x@x.com", "Adm1n-pass-123")
+        self.client.login(username="admin", password="Adm1n-pass-123")
+        r = self.client.post(reverse("admin:core_store_change", args=[store.pk]), {
+            "owner": store.owner_id, "name": store.name, "slug": store.slug, "color": store.color,
+            "plan": PLAN_MONTHLY, "plan_expires_at_0": "", "plan_expires_at_1": "", "weekly_used": ""})
+        store.refresh_from_db()
+        self.assertEqual(store.plan, PLAN_MONTHLY, r.status_code)
+        self.assertEqual(store.effective_plan, PLAN_MONTHLY)
+        self.assertEqual(store.days_left, 30)
