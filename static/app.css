@@ -200,3 +200,37 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
 .pimg{position:relative}
 .disc{position:absolute;top:10px;inset-inline-start:10px;background:#E11D48;color:#fff;font-weight:800;font-size:13px;padding:3px 9px;border-radius:999px;z-index:2}
 .disc-inline{position:static;display:inline-block}
+
+/* ===== Flex-inspired restyle (rose accent, Rubik, pill buttons) ===== */
+:root{--accent:#F43F5E;--accent-dark:#BE123C;--cta:#F43F5E;--ink:#111827;--ink2:#374151;--muted:#4B5563}
+body{font-family:'Rubik','Cairo',system-ui,sans-serif}
+.btn{border-radius:999px;color:#fff;box-shadow:0 4px 15px rgba(244,63,94,.35);transition:transform .15s,box-shadow .15s}
+.btn:hover{filter:none;transform:translateY(-1px);box-shadow:0 8px 20px rgba(244,63,94,.4)}
+.btn-line{box-shadow:none;border-radius:999px;color:var(--ink);border:1.5px solid var(--ink)}
+.btn-line:hover{box-shadow:none;background:#F9FAFB}
+.btn-danger{box-shadow:none;color:#991B1B}
+.btn-blue{background:var(--accent)}
+.btn-lg{border-radius:999px}
+.hero{background:#fff}
+.hero h1{font-size:clamp(36px,5.4vw,58px);font-weight:800;line-height:1.2}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.pill{background:#FFF1F2;color:#BE123C}
+.ico{background:#FFF1F2;border-radius:14px}
+.card{border-radius:20px;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(17,24,39,.08)}
+.sec-head h2{font-size:clamp(28px,4vw,40px)}
+.faq{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.faq details{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 22px}
+.faq summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.faq summary::after{content:"+";color:var(--accent);font-size:22px;line-height:1}
+.faq details[open] summary::after{content:"\2212"}
+.faq p{margin-top:10px;color:var(--muted);line-height:1.8}
+/* storefront */
+.pcard{border-radius:20px;transition:transform .2s,box-shadow .2s}
+.pcard:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(17,24,39,.1)}
+.product-page .panel{border-radius:20px;box-shadow:0 8px 30px rgba(17,24,39,.06)}
+.field input,.field select,.field textarea{border-radius:14px}
+.pill-opt input:checked+span{background:var(--ink)}
+.btn[style*="background"]{box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.field input:focus,.field select:focus,.field textarea:focus{outline:3px solid #FECDD3;border-color:var(--accent)}
+.disc{direction:ltr;unicode-bidi:isolate}
