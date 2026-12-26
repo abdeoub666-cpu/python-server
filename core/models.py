@@ -32,6 +32,12 @@ PLANS = {
     },
 }
 
+USD_TO_DZD = 250  # 1 dollar = 250 dinars (set by the owner)
+for _p in PLANS.values():
+    _usd = int(_p["price"].lstrip("$"))
+    _p["usd"] = _usd
+    _p["dzd"] = _usd * USD_TO_DZD
+
 PRESET_COLORS = [
     ("#2563EB", "أزرق"), ("#15803D", "أخضر"), ("#7C3AED", "بنفسجي"),
     ("#E11D48", "وردي"), ("#0F766E", "أخضر مزرق"), ("#C2410C", "برتقالي داكن"),

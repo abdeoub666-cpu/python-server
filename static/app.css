@@ -282,3 +282,5 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
 .sw-opt i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.18);display:inline-block}
 .sw-opt input:checked+span{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
 .sw-opt input:focus-visible+span{outline:2px solid #2563EB;outline-offset:2px}
+
+.price .dzd{display:block;font-weight:800;color:var(--accent);font-size:1.05em;margin:2px 0}

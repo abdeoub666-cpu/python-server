@@ -65,14 +65,14 @@
 </ul><a class="btn btn-line" href="{% url 'signup' %}">ابدأ مجاناً</a></div>
 
 <div class="plan"><div><h3>الباقة الأسبوعية</h3><p class="sub">لتجربة مميزات أكثر</p></div>
-<div class="price"><b>$1</b><span>أسبوع واحد · مرة واحدة</span></div>
+<div class="price"><b>$1</b><span class="dzd">≈ {{ plans.weekly.dzd }} دج</span><span>أسبوع واحد · مرة واحدة</span></div>
 <ul>
 <li>{% include "_check.html" %}30 منتجاً</li><li>{% include "_check.html" %}إحصائيات اليوم والشهر</li>
 <li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li><li>{% include "_check.html" %}12 لوناً لمتجرك</li>
 </ul><a class="btn btn-line" href="{% url 'signup' %}">ابدأ ثم اشترك</a></div>
 
 <div class="plan best"><div><span class="tag">الأقوى</span><h3>الباقة الشهرية</h3><p class="sub">بكل المميزات القوية</p></div>
-<div class="price"><b>$5</b><span>لمدة 30 يوماً</span></div>
+<div class="price"><b>$5</b><span class="dzd">≈ {{ plans.monthly.dzd }} دج</span><span>لمدة 30 يوماً</span></div>
 <ul>
 <li>{% include "_check.html" %}منتجات غير محدودة</li><li>{% include "_check.html" %}إحصائيات كاملة (أكثر المنتجات والولايات طلباً)</li>
 <li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li><li>{% include "_check.html" %}قائمة سوداء للأرقام المزعجة</li>
