@@ -290,3 +290,12 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
 .plans-5 .plan{padding:24px 18px;gap:16px}.plans-5 .plan.best{padding:23px 17px}
 .plans-5 .price b{font-size:34px}.plans-5 .plan h3{font-size:19px}.plans-5 .plan li{font-size:14.5px}}
 @media (min-width:1100px){.plans-5 .price{flex-wrap:wrap;gap:2px 8px}.plans-5 .price b{font-size:30px;white-space:nowrap}.plans-5 .price span{flex-basis:100%}}
+
+/* hero: real store screenshot in a browser frame */
+.shot{margin:0;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 30px 60px -24px rgba(15,23,42,.35);animation:floaty 6s ease-in-out infinite}
+.shot-bar{display:flex;align-items:center;gap:7px;padding:12px 16px;background:#F1F5F9;border-bottom:1px solid var(--line)}
+.shot-bar i{width:11px;height:11px;border-radius:50%;background:#CBD5E1}
+.shot-bar i:nth-child(1){background:#FCA5A5}.shot-bar i:nth-child(2){background:#FCD34D}.shot-bar i:nth-child(3){background:#86EFAC}
+.shot-bar span{margin-inline-start:auto;font-size:13px;font-weight:700;color:var(--muted)}
+.shot img{display:block;width:100%;height:auto}
+@media (prefers-reduced-motion:reduce){.shot{animation:none}}

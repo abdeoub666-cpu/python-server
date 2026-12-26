@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Vance | ابنِ متجرك الإلكتروني{% endblock %}
 {% block body %}
 <header class="site-head"><div class="wrap">
@@ -17,22 +18,10 @@
 <div class="row"><a class="btn btn-lg" href="{% url 'signup' %}">أنشئ متجرك الآن</a><a class="btn btn-lg btn-line" href="#how">شاهد كيف يعمل</a></div>
 <div class="checks"><span>{% include "_check.html" %}واجهة عربية بالكامل</span><span>{% include "_check.html" %}الدفع عند الاستلام</span><span>{% include "_check.html" %}لوحة تحكم بسيطة</span></div>
 </div>
-<div class="hero-card"><div class="mock">
-<div class="mock-head"><span>لوحة الطلبات</span><span>مثال توضيحي</span></div>
-<div class="mock-stats">
-<div class="stat"><small>طلبات اليوم</small><b>24</b></div>
-<div class="stat"><small>قيد التأكيد</small><b>9</b></div>
-<div class="stat"><small>قيد التوصيل</small><b>6</b></div>
-</div>
-<div class="table-wrap" style="padding:0 20px 20px"><table class="t" style="min-width:380px">
-<thead><tr><th>العميل</th><th>الولاية</th><th>المنتج</th><th>الحالة</th></tr></thead>
-<tbody>
-<tr><td><b>أمين ب.</b></td><td>سطيف</td><td>حذاء رياضي</td><td><span class="badge b-new">جديد</span></td></tr>
-<tr><td><b>سارة م.</b></td><td>الجزائر</td><td>حقيبة يد</td><td><span class="badge b-confirming">قيد التأكيد</span></td></tr>
-<tr><td><b>يوسف ع.</b></td><td>وهران</td><td>ساعة يد</td><td><span class="badge b-shipping">قيد التوصيل</span></td></tr>
-<tr><td><b>ليلى ك.</b></td><td>قسنطينة</td><td>عطر</td><td><span class="badge b-delivered">تم التسليم</span></td></tr>
-</tbody></table></div>
-</div></div>
+<div class="hero-card"><figure class="shot">
+<div class="shot-bar"><i></i><i></i><i></i><span>متجر حقيقي أُنشئ على Vance</span></div>
+<img src="{% static 'hero-store.jpg' %}" alt="صفحة منتج في متجر أُنشئ على Vance: صور المنتج والتخفيض والألوان والمقاسات ونموذج الطلب" width="744" height="588">
+</figure></div>
 </div></section>
 
 <section class="section" id="features"><div class="wrap">
