@@ -37,6 +37,7 @@ for _p in PLANS.values():
     _usd = int(_p["price"].lstrip("$"))
     _p["usd"] = _usd
     _p["dzd"] = _usd * USD_TO_DZD
+    _p["price"] = f"{_p['dzd']} دج"  # shown to merchants: dinars only
 
 PRESET_COLORS = [
     ("#2563EB", "أزرق"), ("#15803D", "أخضر"), ("#7C3AED", "بنفسجي"),

@@ -13,7 +13,7 @@
 {% for key, p in plans.items %}
 <div class="plan{% if key == 'monthly' %} best{% endif %}">
 <div>{% if key == 'monthly' %}<span class="tag">الأقوى</span>{% endif %}<h3>الباقة {{ p.name }}</h3></div>
-<div class="price"><b>{{ p.price }}</b>{% if p.dzd %}<span class="dzd">≈ {{ p.dzd }} دج</span>{% endif %}<span>{% if p.days %}{{ p.days }} أيام{% else %}مجاناً{% endif %}</span></div>
+<div class="price"><b>{{ p.price }}</b><span>{% if p.days %}{{ p.days }} أيام{% else %}مجاناً{% endif %}</span></div>
 <ul>
 <li>{% include "_check.html" %}{% if p.max_products %}{{ p.max_products }} منتجاً{% else %}منتجات غير محدودة{% endif %}</li>
 <li>{% include "_check.html" %}{{ p.images }} صور لكل منتج + مقاسات</li>

@@ -517,3 +517,11 @@ class ProductColorTests(TestCase):
         self.assertEqual(self.client.post(url, {**ORDER_DATA, "color": "أزرق"}).status_code, 302)
         self.assertEqual(Order.objects.get().color, "أزرق")
         self.assertContains(self.client.get(url), "sw-opt")
+
+
+class DinarPriceTests(TestCase):
+    def test_plans_show_dinars_only(self):
+        html = self.client.get("/").content.decode()
+        self.assertIn("250 دج", html)
+        self.assertIn("1250 دج", html)
+        self.assertNotIn("$", html.split("<body")[1].split("<script")[0].replace("${", ""))
