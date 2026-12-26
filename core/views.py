@@ -122,11 +122,11 @@ def orders_export(request):
     response["Content-Disposition"] = f'attachment; filename="orders-{store.slug}.csv"'
     response.write("﻿")  # lets Excel read Arabic correctly
     writer = csv.writer(response)
-    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "الكمية", "الإجمالي", "الحالة"])
+    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "اللون", "الكمية", "الإجمالي", "الحالة"])
     for o in store.orders.all():
         writer.writerow([
             timezone.localtime(o.created_at).strftime("%Y-%m-%d %H:%M"), _csv_safe(o.customer_name), o.phone,
-            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), o.quantity, o.total,
+            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), _csv_safe(o.color), o.quantity, o.total,
             o.get_status_display(),
         ])
     return response
@@ -273,7 +273,7 @@ def storefront(request, slug):
 def storefront_product(request, slug, pk):
     store = _store_or_404(slug)
     product = get_object_or_404(Product.objects.prefetch_related(_light_images()), pk=pk, store=store, active=True)
-    form = OrderForm(request.POST or None, sizes=product.size_list)
+    form = OrderForm(request.POST or None, sizes=product.size_list, colors=[c["name"] for c in product.color_list])
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         recent = Order.objects.filter(store=store, phone=d["phone"],
@@ -285,7 +285,7 @@ def storefront_product(request, slug, pk):
         else:
             Order.objects.create(
                 store=store, product=product, product_name=product.name, unit_price=product.price,
-                quantity=d["quantity"], size=d.get("size", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
+                quantity=d["quantity"], size=d.get("size", ""), color=d.get("color", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
             )
             return redirect("storefront_thanks", slug=store.slug)

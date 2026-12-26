@@ -486,3 +486,34 @@ class CategoryTests(TestCase):
         self.assertNotContains(r, "سروال-جينز")
         self.assertContains(self.client.get(url), "سروال-جينز")
         self.assertContains(self.client.get(url + "?c=abc"), "حذاء-رياضي")
+
+
+class ProductColorTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+
+    def test_colors_saved_preset_and_extra(self):
+        self.client.post(reverse("product_new"), {
+            "name": "سروال", "price": 3000, "active": "on",
+            "colors_preset": ["أزرق", "أسود"], "colors_extra": "فستقي, نبيتي"})
+        p = Product.objects.get()
+        self.assertEqual([c["name"] for c in p.color_list], ["أسود", "أزرق", "فستقي", "نبيتي"])
+        self.assertEqual(p.color_list[0]["hex"], "#111827")
+        self.assertEqual(p.color_list[2]["hex"], "")
+
+    def test_bad_color_rejected(self):
+        r = self.client.post(reverse("product_new"), {"name": "x", "price": 100, "active": "on", "colors_extra": "<b>"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+
+    def test_order_requires_valid_color(self):
+        p = Product.objects.create(store=self.store, name="x", price=100, colors="أسود,أزرق")
+        url = reverse("storefront_product", args=[self.store.slug, p.pk])
+        self.client.logout()
+        self.assertEqual(self.client.post(url, ORDER_DATA).status_code, 200)
+        self.assertEqual(self.client.post(url, {**ORDER_DATA, "color": "أحمر"}).status_code, 200)
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(self.client.post(url, {**ORDER_DATA, "color": "أزرق"}).status_code, 302)
+        self.assertEqual(Order.objects.get().color, "أزرق")
+        self.assertContains(self.client.get(url), "sw-opt")

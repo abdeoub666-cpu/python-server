@@ -34,6 +34,14 @@
 {% for e in form.sizes_preset.errors %}<p class="err">{{ e }}</p>{% endfor %}
 </div>
 {% include "_field.html" with field=form.sizes_extra %}
+<div class="field">
+<label>ألوان المنتج (اتركها فارغة إن لم يكن للمنتج ألوان)</label>
+<div class="swatches">
+{% for cb in form.colors_preset %}<label class="sw-opt">{{ cb.tag }}<span><i style="background:{{ cb.data.attrs.hexval }}"></i>{{ cb.choice_label }}</span></label>{% endfor %}
+</div>
+{% for e in form.colors_preset.errors %}<p class="err">{{ e }}</p>{% endfor %}
+</div>
+{% include "_field.html" with field=form.colors_extra %}
 {% include "_field.html" with field=form.active %}
 <button class="btn btn-lg" type="submit">حفظ</button>
 </form>

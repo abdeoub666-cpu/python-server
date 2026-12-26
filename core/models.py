@@ -142,6 +142,15 @@ class Store(models.Model):
         self.save()
 
 
+PRODUCT_COLORS = [
+    ("أسود", "#111827"), ("أبيض", "#FFFFFF"), ("رمادي", "#9CA3AF"), ("بيج", "#E7D3B1"),
+    ("بني", "#7C4A2D"), ("أحمر", "#DC2626"), ("وردي", "#EC4899"), ("برتقالي", "#F97316"),
+    ("أصفر", "#FACC15"), ("أخضر", "#16A34A"), ("زيتي", "#5B6B2F"), ("سماوي", "#38BDF8"),
+    ("أزرق", "#2563EB"), ("كحلي", "#1E3A8A"), ("بنفسجي", "#7C3AED"), ("ذهبي", "#CA8A04"),
+]
+PRODUCT_COLOR_HEX = dict(PRODUCT_COLORS)
+
+
 class Category(models.Model):
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="categories")
     name = models.CharField("اسم الفئة", max_length=40)
@@ -165,6 +174,7 @@ class Product(models.Model):
     image_url = models.URLField("رابط الصورة", blank=True, max_length=500)  # old field, no longer used in forms
     old_price = models.PositiveIntegerField("السعر قبل التخفيض (اختياري)", null=True, blank=True)
     sizes = models.CharField("المقاسات", max_length=200, blank=True)
+    colors = models.CharField("الألوان", max_length=300, blank=True)
     active = models.BooleanField("ظاهر في المتجر", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -179,6 +189,10 @@ class Product(models.Model):
         if self.old_price and self.old_price > self.price:
             return round((self.old_price - self.price) * 100 / self.old_price)
         return 0
+
+    @property
+    def color_list(self):
+        return [{"name": n, "hex": PRODUCT_COLOR_HEX.get(n, "")} for n in self.colors.split(",") if n]
 
     @property
     def size_list(self):
@@ -204,6 +218,7 @@ class Order(models.Model):
     unit_price = models.PositiveIntegerField()
     quantity = models.PositiveSmallIntegerField(default=1)
     size = models.CharField(max_length=20, blank=True)
+    color = models.CharField(max_length=30, blank=True)
     customer_name = models.CharField(max_length=80)
     phone = models.CharField(max_length=10)
     wilaya = models.CharField(max_length=40)

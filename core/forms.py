@@ -7,7 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from .images import ImageError, process_image
-from .models import HEX_RE, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage, Store
+from .models import HEX_RE, PRODUCT_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage, Store
 
 User = get_user_model()
 PHONE_RE = re.compile(r"^0[567]\d{8}$")
@@ -87,6 +87,24 @@ SIZE_RE = re.compile(r"^[\w\-\./ ]{1,10}$")
 MAX_SIZES = 20
 
 
+COLOR_RE = re.compile(r"^[\w\- ]{1,15}$")
+MAX_COLORS = 20
+
+
+class SwatchCheckbox(forms.CheckboxSelectMultiple):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opt = super().create_option(name, value, label, selected, index, subindex, attrs)
+        opt["attrs"]["hexval"] = dict(PRODUCT_COLORS).get(value, "")
+        return opt
+
+
+class SwatchRadio(forms.RadioSelect):
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        opt = super().create_option(name, value, label, selected, index, subindex, attrs)
+        opt["attrs"]["hexval"] = dict(PRODUCT_COLORS).get(value, "")
+        return opt
+
+
 class MultipleFileInput(forms.FileInput):
     allow_multiple_selected = True
 
@@ -113,6 +131,12 @@ class ProductForm(forms.ModelForm):
         help_text="افصل بينها بفاصلة، مثل: 38, 40, 42",
         widget=forms.TextInput(attrs={"dir": "ltr"}))
 
+    colors_preset = forms.MultipleChoiceField(
+        label="الألوان", required=False, choices=[(n, n) for n, _ in PRODUCT_COLORS], widget=SwatchCheckbox)
+    colors_extra = forms.CharField(
+        label="ألوان أخرى", required=False, max_length=200,
+        help_text="افصل بينها بفاصلة، مثل: فستقي, نبيتي")
+
     class Meta:
         model = Product
         fields = ["name", "category", "description", "price", "old_price", "active"]
@@ -131,6 +155,10 @@ class ProductForm(forms.ModelForm):
             current = [x for x in self.instance.size_list]
             self.initial["sizes_preset"] = [x for x in current if x in PRESET_SIZES]
             self.initial["sizes_extra"] = ", ".join(x for x in current if x not in PRESET_SIZES)
+            cur_colors = [c["name"] for c in self.instance.color_list]
+            known = {n for n, _ in PRODUCT_COLORS}
+            self.initial["colors_preset"] = [c for c in cur_colors if c in known]
+            self.initial["colors_extra"] = ", ".join(c for c in cur_colors if c not in known)
 
     @property
     def existing_images(self):
@@ -153,8 +181,22 @@ class ProductForm(forms.ModelForm):
                 raise ValidationError("كل مقاس يجب أن يكون قصيراً (حتى 10 رموز).")
         return items
 
+    def clean_colors_extra(self):
+        raw = self.cleaned_data["colors_extra"] or ""
+        items = [x.strip() for x in re.split(r"[,،]", raw) if x.strip()]
+        for item in items:
+            if not COLOR_RE.match(item):
+                raise ValidationError("اسم اللون يجب أن يكون قصيراً (حتى 15 حرفاً) وبلا رموز.")
+        return items
+
     def clean(self):
         data = super().clean()
+        order = [n for n, _ in PRODUCT_COLORS]
+        colors = [c for c in order if c in (data.get("colors_preset") or [])] + (data.get("colors_extra") or [])
+        colors = list(dict.fromkeys(colors))
+        if len(colors) > MAX_COLORS:
+            self.add_error("colors_extra", f"الحد الأقصى {MAX_COLORS} لوناً.")
+        data["colors_final"] = colors
         preset = [x for x in PRESET_SIZES if x in (data.get("sizes_preset") or [])]
         extra = data.get("sizes_extra") or []
         sizes = list(dict.fromkeys(preset + extra))
@@ -196,6 +238,7 @@ class ProductForm(forms.ModelForm):
     def save(self, commit=True):
         product = super().save(commit=False)
         product.sizes = ",".join(self.cleaned_data.get("sizes_final", []))
+        product.colors = ",".join(self.cleaned_data.get("colors_final", []))
         if commit:
             product.save()
             self.save_images(product)
@@ -218,13 +261,17 @@ class OrderForm(forms.Form):
     address = forms.CharField(label="العنوان (اختياري)", max_length=200, required=False)
     quantity = forms.IntegerField(label="الكمية", min_value=1, max_value=20, initial=1)
 
-    def __init__(self, *args, sizes=None, **kwargs):
+    def __init__(self, *args, sizes=None, colors=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.has_sizes = bool(sizes)
         if sizes:
             self.fields["size"] = forms.ChoiceField(
                 label="المقاس", choices=[(x, x) for x in sizes], widget=forms.RadioSelect)
-            self.order_fields(["customer_name", "phone", "wilaya", "commune", "address", "size", "quantity"])
+        if colors:
+            self.fields["color"] = forms.ChoiceField(
+                label="اللون", choices=[(x, x) for x in colors], widget=SwatchRadio)
+        order = ["customer_name", "phone", "wilaya", "commune", "address", "color", "size", "quantity"]
+        self.order_fields([f for f in order if f in self.fields])
 
     def clean_phone(self):
         phone = normalize_phone(self.cleaned_data["phone"])
