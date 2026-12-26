@@ -6,5 +6,5 @@
 <main class="shop-main"><div class="wrap">
 {% block content %}{% endblock %}
 </div></main>
-<footer class="shop-foot"><div class="wrap">© {{ store.name }}{% if store.effective_plan != 'monthly' %} · مدعوم من <a href="{% url 'home' %}" style="font-weight:700">Vance</a>{% endif %}</div></footer>
+<footer class="shop-foot"><div class="wrap">© {{ store.name }}  · مدعوم من <a href="{% url 'home' %}" style="font-weight:700">Vance</a></div></footer>
 {% endblock %}

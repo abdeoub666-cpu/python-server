@@ -525,3 +525,43 @@ class DinarPriceTests(TestCase):
         self.assertIn("250 دج", html)
         self.assertIn("1250 دج", html)
         self.assertNotIn("$", html.split("<body")[1].split("<script")[0].replace("${", ""))
+
+
+from .models import PLAN_MONTHLY_LITE, PLAN_WEEKLY_PLUS, PLANS  # noqa: E402
+
+
+class MorePlansTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+
+    def test_prices_in_dinars(self):
+        self.assertEqual([p["dzd"] for p in PLANS.values()], [0, 250, 350, 600, 1250])
+
+    def test_weekly_plus_not_once_only_and_limits(self):
+        self.store.activate(PLAN_WEEKLY_PLUS)
+        self.assertEqual(self.store.rules["max_products"], 60)
+        self.assertEqual(self.store.days_left, 7)
+        self.store.activate(PLAN_WEEKLY_PLUS)  # renewing is allowed
+        self.assertEqual(self.store.days_left, 14)
+
+    def test_upgrade_starts_now_and_downgrade_refused(self):
+        self.store.activate(PLAN_MONTHLY_LITE)
+        self.store.activate(PLAN_MONTHLY)
+        self.assertEqual(self.store.effective_plan, PLAN_MONTHLY)
+        self.assertEqual(self.store.days_left, 30)
+        with self.assertRaises(ValueError):
+            self.store.activate(PLAN_MONTHLY_LITE)
+        with self.assertRaises(ValueError):
+            self.store.activate(PLAN_WEEKLY_PLUS)
+
+    def test_vance_mark_shown_even_on_monthly(self):
+        self.store.activate(PLAN_MONTHLY)
+        r = self.client.get(reverse("storefront", args=[self.store.slug]))
+        self.assertContains(r, "مدعوم من")
+
+    def test_landing_and_plan_page_list_all_plans(self):
+        html = self.client.get("/").content.decode()
+        for price in ("350 دج", "600 دج", "250 دج", "1250 دج"):
+            self.assertIn(price, html)
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        self.assertContains(self.client.get(reverse("plan")), "الشهرية الأساسية")

@@ -9,19 +9,12 @@
 </div>
 {% if store.plan != 'free' and store.effective_plan == 'free' %}<div class="alert alert-error">انتهت مدة باقتك المدفوعة، وعاد متجرك إلى الباقة المجانية. منتجاتك لم تُحذف، لكن لن تستطيع إضافة المزيد فوق الحد.</div>{% endif %}
 
-<div class="plans">
+<div class="plans plans-5">
 {% for key, p in plans.items %}
 <div class="plan{% if key == 'monthly' %} best{% endif %}">
 <div>{% if key == 'monthly' %}<span class="tag">الأقوى</span>{% endif %}<h3>الباقة {{ p.name }}</h3></div>
 <div class="price"><b>{{ p.price }}</b><span>{% if p.days %}{{ p.days }} أيام{% else %}مجاناً{% endif %}</span></div>
-<ul>
-<li>{% include "_check.html" %}{% if p.max_products %}{{ p.max_products }} منتجاً{% else %}منتجات غير محدودة{% endif %}</li>
-<li>{% include "_check.html" %}{{ p.images }} صور لكل منتج + مقاسات</li>
-<li>{% include "_check.html" %}{% if p.custom_color %}أي لون لمتجرك{% else %}{{ p.colors }} ألوان جاهزة{% endif %}</li>
-{% if p.export %}<li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li>{% endif %}
-{% if p.blacklist %}<li>{% include "_check.html" %}قائمة سوداء للأرقام المزعجة</li>{% endif %}
-<li>{% include "_check.html" %}{% if p.stats == 1 %}إحصائيات أساسية{% elif p.stats == 2 %}إحصائيات اليوم والشهر{% else %}إحصائيات كاملة{% endif %}</li>
-</ul>
+{% include "_plan_features.html" %}
 </div>
 {% endfor %}
 </div>
@@ -30,6 +23,6 @@
 <p style="margin-bottom:12px">الدفع يتم مباشرة مع فريق Vance، ثم نفعّل باقتك يدوياً خلال وقت قصير.</p>
 {% if contact %}<div class="alert alert-info" style="white-space:pre-line">{{ contact }}</div>
 {% else %}<div class="alert alert-info">تواصل معنا لإتمام الدفع، واذكر رابط متجرك: <b dir="ltr">{{ store.slug }}</b></div>{% endif %}
-<p class="auth-foot" style="margin-top:12px">ملاحظة: الباقة الأسبوعية تُفعَّل مرة واحدة فقط لكل متجر.</p>
+<p class="auth-foot" style="margin-top:12px">ملاحظة: الباقة الأسبوعية (250 دج) تُفعَّل مرة واحدة فقط لكل متجر. وعند الترقية إلى باقة أقوى تبدأ مدتها من يوم التفعيل.</p>
 </div>
 {% endblock %}

@@ -1,0 +1,8 @@
+<ul>
+<li>{% include "_check.html" %}{% if p.max_products %}{{ p.max_products }} منتجاً{% else %}منتجات غير محدودة{% endif %}</li>
+<li>{% include "_check.html" %}{{ p.images }} صور لكل منتج + مقاسات وألوان</li>
+<li>{% include "_check.html" %}{% if p.custom_color %}أي لون لمتجرك{% else %}{{ p.colors }} لوناً جاهزاً لمتجرك{% endif %}</li>
+{% if p.export %}<li>{% include "_check.html" %}تصدير الطلبات إلى Excel</li>{% endif %}
+{% if p.blacklist %}<li>{% include "_check.html" %}قائمة سوداء للأرقام المزعجة</li>{% endif %}
+<li>{% include "_check.html" %}{% if p.stats == 1 %}إحصائيات أساسية{% elif p.stats == 2 %}إحصائيات اليوم والشهر{% else %}إحصائيات كاملة{% endif %}</li>
+</ul>

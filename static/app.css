@@ -284,3 +284,9 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
 .sw-opt input:focus-visible+span{outline:2px solid #2563EB;outline-offset:2px}
 
 .price .dzd{display:block;font-weight:800;color:var(--accent);font-size:1.05em;margin:2px 0}
+
+/* five plans in one row on wide screens */
+@media (min-width:1100px){.plans-5{grid-template-columns:repeat(5,1fr);gap:14px}
+.plans-5 .plan{padding:24px 18px;gap:16px}.plans-5 .plan.best{padding:23px 17px}
+.plans-5 .price b{font-size:34px}.plans-5 .plan h3{font-size:19px}.plans-5 .plan li{font-size:14.5px}}
+@media (min-width:1100px){.plans-5 .price{flex-wrap:wrap;gap:2px 8px}.plans-5 .price b{font-size:30px;white-space:nowrap}.plans-5 .price span{flex-basis:100%}}

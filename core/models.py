@@ -10,34 +10,43 @@ HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 PLAN_FREE = "free"
 PLAN_WEEKLY = "weekly"
+PLAN_WEEKLY_PLUS = "weekly_plus"
+PLAN_MONTHLY_LITE = "monthly_lite"
 PLAN_MONTHLY = "monthly"
 
 # One place that defines every plan limit. The views read these values,
 # so changing a number here changes the whole platform.
+# "dzd" is the price in dinars. Order below = order shown to merchants (also the plan "rank").
 PLANS = {
     PLAN_FREE: {
-        "name": "المجانية", "price": "$0", "max_products": 5, "colors": 4,
-        "custom_color": False, "export": False, "blacklist": False,
+        "name": "المجانية", "tagline": "للتجربة والبداية", "dzd": 0,
+        "max_products": 5, "colors": 4, "custom_color": False, "export": False, "blacklist": False,
         "stats": 1, "images": 1, "days": None,
     },
     PLAN_WEEKLY: {
-        "name": "الأسبوعية", "price": "$1", "max_products": 30, "colors": 12,
-        "custom_color": False, "export": True, "blacklist": False,
+        "name": "الأسبوعية", "tagline": "لتجربة مميزات أكثر (مرة واحدة)", "dzd": 250,
+        "max_products": 30, "colors": 12, "custom_color": False, "export": True, "blacklist": False,
         "stats": 2, "images": 3, "days": 7,
     },
+    PLAN_WEEKLY_PLUS: {
+        "name": "الأسبوعية المميزة", "tagline": "أسبوع بمميزات أقوى", "dzd": 350,
+        "max_products": 60, "colors": 12, "custom_color": False, "export": True, "blacklist": True,
+        "stats": 2, "images": 5, "days": 7,
+    },
+    PLAN_MONTHLY_LITE: {
+        "name": "الشهرية الأساسية", "tagline": "شهر كامل بسعر مخفف", "dzd": 600,
+        "max_products": 100, "colors": 12, "custom_color": False, "export": True, "blacklist": True,
+        "stats": 2, "images": 6, "days": 30,
+    },
     PLAN_MONTHLY: {
-        "name": "الشهرية", "price": "$5", "max_products": None, "colors": 12,
-        "custom_color": True, "export": True, "blacklist": True,
+        "name": "الشهرية", "tagline": "بكل المميزات القوية", "dzd": 1250,
+        "max_products": None, "colors": 12, "custom_color": True, "export": True, "blacklist": True,
         "stats": 3, "images": 8, "days": 30,
     },
 }
-
-USD_TO_DZD = 250  # 1 dollar = 250 dinars (set by the owner)
 for _p in PLANS.values():
-    _usd = int(_p["price"].lstrip("$"))
-    _p["usd"] = _usd
-    _p["dzd"] = _usd * USD_TO_DZD
-    _p["price"] = f"{_p['dzd']} دج"  # shown to merchants: dinars only
+    _p["price"] = f"{_p['dzd']} دج"
+PLAN_RANK = {key: n for n, key in enumerate(PLANS)}
 
 PRESET_COLORS = [
     ("#2563EB", "أزرق"), ("#15803D", "أخضر"), ("#7C3AED", "بنفسجي"),
@@ -64,7 +73,7 @@ class Store(models.Model):
     name = models.CharField("اسم المتجر", max_length=60)
     slug = models.SlugField("رابط المتجر", max_length=40, unique=True)
     color = models.CharField(max_length=7, default=PRESET_COLORS[0][0])
-    plan = models.CharField(max_length=10, choices=[(k, v["name"]) for k, v in PLANS.items()], default=PLAN_FREE)
+    plan = models.CharField(max_length=20, choices=[(k, v["name"]) for k, v in PLANS.items()], default=PLAN_FREE)
     plan_expires_at = models.DateTimeField(null=True, blank=True)
     weekly_used = models.BooleanField("استعمل الباقة الأسبوعية", default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -133,17 +142,17 @@ class Store(models.Model):
     def activate(self, plan):
         """Activate a paid plan (called by the admin after payment is confirmed)."""
         now = timezone.now()
+        if plan not in PLANS or plan == PLAN_FREE:
+            raise ValueError("باقة غير معروفة.")
+        current = self.effective_plan
+        if current != PLAN_FREE and PLAN_RANK[plan] < PLAN_RANK[current]:
+            raise ValueError(f"المتجر مشترك حالياً في باقة أقوى ({PLANS[current]['name']}).")
         if plan == PLAN_WEEKLY:
             if self.weekly_used:
                 raise ValueError("الباقة الأسبوعية تُستعمل مرة واحدة فقط لكل متجر.")
-            if self.effective_plan == PLAN_MONTHLY:
-                raise ValueError("المتجر مشترك حالياً في الباقة الشهرية.")
             self.weekly_used = True
-            start = now
-        elif plan == PLAN_MONTHLY:
-            start = self.plan_expires_at if (self.effective_plan == PLAN_MONTHLY and self.plan_expires_at) else now
-        else:
-            raise ValueError("باقة غير معروفة.")
+        # renewing the same plan extends it; an upgrade starts now
+        start = self.plan_expires_at if (current == plan and self.plan_expires_at) else now
         self.plan = plan
         self.plan_expires_at = start + timedelta(days=PLANS[plan]["days"])
         self.save()

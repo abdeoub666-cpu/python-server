@@ -3,7 +3,7 @@ from django.contrib import admin, messages
 from django.utils import timezone
 from datetime import timedelta
 
-from .models import PLAN_FREE, Category, PLAN_MONTHLY, PLAN_WEEKLY, PLANS, BlockedPhone, Order, Product, Store
+from .models import PLAN_FREE, PLAN_MONTHLY, PLAN_MONTHLY_LITE, PLAN_WEEKLY, PLAN_WEEKLY_PLUS, PLANS, Category, BlockedPhone, Order, Product, Store
 
 
 @admin.register(Store)
@@ -11,7 +11,7 @@ class StoreAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "owner", "plan", "plan_expires_at", "weekly_used", "created_at")
     search_fields = ("name", "slug", "owner__email")
     list_filter = ("plan",)
-    actions = ["activate_weekly", "activate_monthly"]
+    actions = ["activate_weekly", "activate_weekly_plus", "activate_monthly_lite", "activate_monthly"]
 
     def save_model(self, request, obj, form, change):
         """If the admin picks a paid plan by hand and forgets the end date, set it automatically."""
@@ -30,11 +30,19 @@ class StoreAdmin(admin.ModelAdmin):
             except ValueError as exc:
                 self.message_user(request, f"{store.name}: {exc}", messages.ERROR)
 
-    @admin.action(description="تفعيل الباقة الأسبوعية (7 أيام، مرة واحدة)")
+    @admin.action(description="تفعيل الباقة الأسبوعية 250 دج (7 أيام، مرة واحدة)")
     def activate_weekly(self, request, queryset):
         self._activate(request, queryset, PLAN_WEEKLY)
 
-    @admin.action(description="تفعيل أو تجديد الباقة الشهرية (30 يوماً)")
+    @admin.action(description="تفعيل أو تجديد الأسبوعية المميزة 350 دج (7 أيام)")
+    def activate_weekly_plus(self, request, queryset):
+        self._activate(request, queryset, PLAN_WEEKLY_PLUS)
+
+    @admin.action(description="تفعيل أو تجديد الشهرية الأساسية 600 دج (30 يوماً)")
+    def activate_monthly_lite(self, request, queryset):
+        self._activate(request, queryset, PLAN_MONTHLY_LITE)
+
+    @admin.action(description="تفعيل أو تجديد الباقة الشهرية 1250 دج (30 يوماً)")
     def activate_monthly(self, request, queryset):
         self._activate(request, queryset, PLAN_MONTHLY)
 
