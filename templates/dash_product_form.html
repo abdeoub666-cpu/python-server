@@ -5,6 +5,8 @@
 <div class="panel" style="max-width:640px">
 <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
 {% include "_field.html" with field=form.name %}
+{% include "_field.html" with field=form.category %}
+{% if not form.category.field.queryset.exists %}<p class="auth-foot" style="margin:-8px 0 16px">لا توجد فئات بعد. <a href="{% url 'categories' %}" style="color:var(--accent);font-weight:700">أنشئ فئة</a></p>{% endif %}
 {% include "_field.html" with field=form.description %}
 {% include "_field.html" with field=form.price %}
 {% include "_field.html" with field=form.old_price %}

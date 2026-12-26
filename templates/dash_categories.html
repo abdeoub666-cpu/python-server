@@ -1,0 +1,20 @@
+{% extends "dash_base.html" %}
+{% block title %}الفئات | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>الفئات</h1><a class="btn btn-line" href="{% url 'products' %}">المنتجات</a></div>
+<div class="panel" style="max-width:640px">
+<p style="margin-bottom:16px">أنشئ فئات مثل: أحذية، سراويل، قمصان. يختار الزبون فئة فيرى منتجاتها فقط. بعد إنشاء الفئة اختَرها عند إضافة المنتج أو تعديله.</p>
+<form method="post" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.name %}
+<button class="btn" type="submit">إضافة فئة</button>
+</form>
+</div>
+<div class="panel" style="max-width:640px">
+{% if items %}
+<ul class="rank">{% for c in items %}
+<li><span><b>{{ c.name }}</b> <small>({{ c.n }} منتج)</small></span>
+<form method="post" action="{% url 'category_delete' c.pk %}" onsubmit="return confirm('حذف هذه الفئة؟ المنتجات لن تُحذف.')">{% csrf_token %}<button class="btn btn-danger btn-sm" type="submit">حذف</button></form></li>
+{% endfor %}</ul>
+{% else %}<p class="empty">لا توجد فئات بعد.</p>{% endif %}
+</div>
+{% endblock %}

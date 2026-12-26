@@ -2,6 +2,12 @@
 {% block title %}{{ store.name }}{% endblock %}
 {% block content %}
 <h1 style="font-size:30px;font-weight:800">{{ store.name }}</h1>
+{% if cats %}
+<nav class="cat-bar" aria-label="الفئات">
+<a href="{% url 'storefront' store.slug %}" class="{% if not current %}on{% endif %}"{% if not current %} style="background:{{ store.display_color }};color:{{ store.on_color }};border-color:{{ store.display_color }}"{% endif %}>الكل</a>
+{% for c in cats %}<a href="?c={{ c.pk }}" class="{% if current.pk == c.pk %}on{% endif %}"{% if current.pk == c.pk %} style="background:{{ store.display_color }};color:{{ store.on_color }};border-color:{{ store.display_color }}"{% endif %}>{{ c.name }}</a>{% endfor %}
+</nav>
+{% endif %}
 {% if items %}
 <div class="products">
 {% for p in items %}

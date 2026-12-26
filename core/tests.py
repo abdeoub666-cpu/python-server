@@ -446,3 +446,43 @@ class AdminManualPlanTests(TestCase):
         self.assertEqual(store.plan, PLAN_MONTHLY, r.status_code)
         self.assertEqual(store.effective_plan, PLAN_MONTHLY)
         self.assertEqual(store.days_left, 30)
+
+
+from .models import Category  # noqa: E402
+
+
+class CategoryTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store()
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+
+    def test_create_duplicate_and_delete(self):
+        self.client.post(reverse("categories"), {"name": "أحذية"})
+        self.client.post(reverse("categories"), {"name": "أحذية"})
+        self.assertEqual(Category.objects.count(), 1)
+        p = Product.objects.create(store=self.store, name="x", price=100, category=Category.objects.get())
+        self.client.post(reverse("category_delete", args=[Category.objects.get().pk]))
+        p.refresh_from_db()
+        self.assertIsNone(p.category)
+
+    def test_cannot_use_other_stores_category(self):
+        other, _ = make_store("b@test.com", "shop-b")
+        foreign = Category.objects.create(store=other, name="سراويل")
+        r = self.client.post(reverse("product_new"), {"name": "x", "price": 100, "active": "on", "category": foreign.pk})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Product.objects.count(), 0)
+        self.client.post(reverse("category_delete", args=[foreign.pk]))
+        self.assertTrue(Category.objects.filter(pk=foreign.pk).exists())
+
+    def test_storefront_filters_by_category(self):
+        shoes = Category.objects.create(store=self.store, name="أحذية")
+        pants = Category.objects.create(store=self.store, name="سراويل")
+        Product.objects.create(store=self.store, name="حذاء-رياضي", price=100, category=shoes)
+        Product.objects.create(store=self.store, name="سروال-جينز", price=100, category=pants)
+        self.client.logout()
+        url = reverse("storefront", args=[self.store.slug])
+        r = self.client.get(url + f"?c={shoes.pk}")
+        self.assertContains(r, "حذاء-رياضي")
+        self.assertNotContains(r, "سروال-جينز")
+        self.assertContains(self.client.get(url), "سروال-جينز")
+        self.assertContains(self.client.get(url + "?c=abc"), "حذاء-رياضي")

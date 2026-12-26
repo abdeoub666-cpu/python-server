@@ -7,6 +7,7 @@
 <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}on{% endif %}">الرئيسية</a>
 <a href="{% url 'orders' %}" class="{% if request.resolver_match.url_name == 'orders' %}on{% endif %}">الطلبات</a>
 <a href="{% url 'products' %}" class="{% if request.resolver_match.url_name == 'products' or request.resolver_match.url_name == 'product_new' or request.resolver_match.url_name == 'product_edit' %}on{% endif %}">المنتجات</a>
+<a href="{% url 'categories' %}" class="{% if request.resolver_match.url_name == 'categories' %}on{% endif %}">الفئات</a>
 <a href="{% url 'store_settings' %}" class="{% if request.resolver_match.url_name == 'store_settings' %}on{% endif %}">إعدادات المتجر</a>
 <a href="{% url 'plan' %}" class="{% if request.resolver_match.url_name == 'plan' %}on{% endif %}">الباقة</a>
 {% if store.rules.blacklist %}<a href="{% url 'blocked' %}" class="{% if request.resolver_match.url_name == 'blocked' %}on{% endif %}">القائمة السوداء</a>{% endif %}

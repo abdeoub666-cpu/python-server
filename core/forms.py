@@ -7,7 +7,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from .images import ImageError, process_image
-from .models import HEX_RE, WILAYA_CHOICES, BlockedPhone, Product, ProductImage, Store
+from .models import HEX_RE, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage, Store
 
 User = get_user_model()
 PHONE_RE = re.compile(r"^0[567]\d{8}$")
@@ -115,12 +115,16 @@ class ProductForm(forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ["name", "description", "price", "old_price", "active"]
+        fields = ["name", "category", "description", "price", "old_price", "active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, store=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.store = store
+        self.fields["category"].queryset = Category.objects.filter(store=store) if store else Category.objects.none()
+        self.fields["category"].empty_label = "بدون فئة"
+        self.fields["category"].label = "الفئة"
+        self.fields["category"].required = False
         self.processed_images = []
         self.removed_ids = []
         if self.instance.pk:
@@ -241,3 +245,24 @@ class BlockedPhoneForm(forms.ModelForm):
         if not PHONE_RE.match(phone):
             raise ValidationError("أدخل رقماً صحيحاً من 10 أرقام يبدأ بـ 05 أو 06 أو 07.")
         return phone
+
+
+MAX_CATEGORIES = 30
+
+
+class CategoryForm(forms.Form):
+    name = forms.CharField(label="اسم الفئة", max_length=40, widget=forms.TextInput(attrs={"placeholder": "مثال: أحذية"}))
+
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.store = store
+
+    def clean_name(self):
+        name = " ".join(self.cleaned_data["name"].split())
+        if not name:
+            raise ValidationError("اكتب اسم الفئة.")
+        if self.store.categories.filter(name__iexact=name).exists():
+            raise ValidationError("هذه الفئة موجودة.")
+        if self.store.categories.count() >= MAX_CATEGORIES:
+            raise ValidationError(f"الحد الأقصى {MAX_CATEGORIES} فئة.")
+        return name

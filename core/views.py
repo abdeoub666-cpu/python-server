@@ -14,8 +14,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import BlockedPhoneForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
-from .models import PLANS, PRESET_COLORS, BlockedPhone, Order, Product, ProductImage, Store
+from .forms import BlockedPhoneForm, CategoryForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
+from .models import PLANS, PRESET_COLORS, BlockedPhone, Category, Order, Product, ProductImage, Store
 
 User = get_user_model()
 
@@ -211,6 +211,26 @@ def plan_page(request):
 
 
 @store_view
+def categories(request):
+    store = request.store
+    form = CategoryForm(request.POST or None, store=store)
+    if request.method == "POST" and form.is_valid():
+        Category.objects.create(store=store, name=form.cleaned_data["name"])
+        messages.success(request, "تمت إضافة الفئة.")
+        return redirect("categories")
+    items = store.categories.annotate(n=Count("products"))
+    return render(request, "dash_categories.html", {"store": store, "form": form, "items": items})
+
+
+@store_view
+@require_POST
+def category_delete(request, pk):
+    get_object_or_404(Category, pk=pk, store=request.store).delete()
+    messages.success(request, "تم حذف الفئة. منتجاتها بقيت بدون فئة.")
+    return redirect("categories")
+
+
+@store_view
 def blocked(request):
     store = request.store
     if not store.rules["blacklist"]:
@@ -238,8 +258,16 @@ def _store_or_404(slug):
 
 def storefront(request, slug):
     store = _store_or_404(slug)
+    cats = list(store.categories.filter(products__active=True).distinct())
+    current = None
+    items = store.products.filter(active=True)
+    cid = request.GET.get("c", "")
+    if cid.isdigit():
+        current = next((c for c in cats if c.pk == int(cid)), None)
+        if current:
+            items = items.filter(category=current)
     return render(request, "shop_store.html", {
-        "store": store, "items": store.products.filter(active=True).prefetch_related(_light_images())})
+        "store": store, "items": items.prefetch_related(_light_images()), "cats": cats, "current": current})
 
 
 def storefront_product(request, slug, pk):

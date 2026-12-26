@@ -3,7 +3,7 @@ from django.contrib import admin, messages
 from django.utils import timezone
 from datetime import timedelta
 
-from .models import PLAN_FREE, PLAN_MONTHLY, PLAN_WEEKLY, PLANS, BlockedPhone, Order, Product, Store
+from .models import PLAN_FREE, Category, PLAN_MONTHLY, PLAN_WEEKLY, PLANS, BlockedPhone, Order, Product, Store
 
 
 @admin.register(Store)
@@ -40,5 +40,6 @@ class StoreAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Product)
+admin.site.register(Category)
 admin.site.register(Order)
 admin.site.register(BlockedPhone)

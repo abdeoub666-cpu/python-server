@@ -268,3 +268,8 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
 .faq details[open]{box-shadow:0 10px 24px rgba(37,99,235,.12);border-color:#BFDBFE}
 .site-foot{background:#0F172A;color:#CBD5E1}
 .site-foot b{color:#fff}
+
+/* store categories */
+.cat-bar{display:flex;gap:8px;overflow-x:auto;padding:14px 0 6px;margin-bottom:8px;-webkit-overflow-scrolling:touch}
+.cat-bar a{flex:0 0 auto;padding:9px 20px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;color:var(--ink2);white-space:nowrap}
+.cat-bar a:hover{border-color:var(--ink)}

@@ -142,8 +142,23 @@ class Store(models.Model):
         self.save()
 
 
+class Category(models.Model):
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="categories")
+    name = models.CharField("اسم الفئة", max_length=40)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("store", "name")]
+        ordering = ["name", "id"]
+        verbose_name_plural = "categories"
+
+    def __str__(self):
+        return self.name
+
+
 class Product(models.Model):
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="products")
+    category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.SET_NULL, related_name="products")
     name = models.CharField("اسم المنتج", max_length=120)
     description = models.TextField("الوصف", blank=True)
     price = models.PositiveIntegerField("السعر (دج)")

@@ -21,6 +21,8 @@ urlpatterns = [
     path("dashboard/products/<int:pk>/delete/", views.product_delete, name="product_delete"),
     path("dashboard/settings/", views.store_settings, name="store_settings"),
     path("dashboard/plan/", views.plan_page, name="plan"),
+    path("dashboard/categories/", views.categories, name="categories"),
+    path("dashboard/categories/<int:pk>/delete/", views.category_delete, name="category_delete"),
     path("dashboard/blocked/", views.blocked, name="blocked"),
     path("dashboard/blocked/<int:pk>/delete/", views.blocked_delete, name="blocked_delete"),
 
