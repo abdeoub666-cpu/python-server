@@ -721,3 +721,70 @@ class StatsTests(TestCase):
         self.assertEqual(r.context["rate_delivered"], 100)
         self.assertEqual(sum(d["n"] for d in r.context["week"]), 1)
         self.assertEqual(len(r.context["low_stock"]), 1)
+
+
+class CouponTests(TestCase):
+    def setUp(self):
+        from .models import Coupon
+        self.Coupon = Coupon
+        self.store, self.user = make_store(slug="cpn")
+        self.p = Product.objects.create(store=self.store, name="سروال", price=2000)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+        self.c = Coupon.objects.create(store=self.store, code="RAM10", kind="percent", value=10, max_uses=1)
+
+    def order(self, code, **kw):
+        return self.client.post(self.url, {**ORDER_DATA, "coupon": code, **kw})
+
+    def test_percent_discount_applied_and_counted(self):
+        self.order("ram10", quantity=2)  # lower case accepted; 4000 -> -400
+        o = Order.objects.get()
+        self.assertEqual((o.discount, o.coupon_code, o.total), (400, "RAM10", 3600))
+        self.c.refresh_from_db()
+        self.assertEqual(self.c.uses, 1)
+
+    def test_max_uses_and_invalid_and_inactive(self):
+        self.order("RAM10")
+        r = self.order("RAM10", phone="0661234567")
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertContains(r, "غير صالح")
+        r = self.order("NOPE", phone="0771234567")
+        self.assertEqual(Order.objects.count(), 1)
+        self.c.uses, self.c.active = 0, False
+        self.c.save()
+        self.order("RAM10", phone="0771234568")
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_fixed_discount_never_exceeds_price(self):
+        self.c.kind, self.c.value, self.c.max_uses = "fixed", 5000, None
+        self.c.save()
+        self.order("RAM10")
+        o = Order.objects.get()
+        self.assertEqual((o.discount, o.total), (2000, 0))
+
+    def test_coupon_of_other_store_rejected(self):
+        other, _ = make_store(email="b@test.com", slug="cpn2")
+        self.Coupon.objects.create(store=other, code="OTHER", kind="percent", value=50)
+        self.order("OTHER")
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_preview_endpoint(self):
+        u = reverse("coupon_check", args=["cpn"])
+        j = self.client.get(u, {"code": "ram10", "p": self.p.pk, "q": 1}).json()
+        self.assertEqual((j["ok"], j["discount"]), (True, 200))
+        self.assertFalse(self.client.get(u, {"code": "x", "p": self.p.pk}).json()["ok"])
+
+    def test_dashboard_create_toggle_delete_and_isolation(self):
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        r = self.client.post(reverse("coupons"), {"code": "eid20", "kind": "percent", "value": 20})
+        self.assertRedirects(r, reverse("coupons"))
+        c = self.Coupon.objects.get(code="EID20")
+        self.assertEqual(self.client.post(reverse("coupons"), {"code": "EID20", "kind": "percent", "value": 5}).status_code, 200)
+        self.assertEqual(self.client.post(reverse("coupons"), {"code": "BIG", "kind": "percent", "value": 95}).status_code, 200)
+        self.client.post(reverse("coupon_toggle", args=[c.pk]))
+        c.refresh_from_db()
+        self.assertFalse(c.active)
+        other, _ = make_store(email="b@test.com", slug="cpn3")
+        oc = self.Coupon.objects.create(store=other, code="ZZZ", kind="fixed", value=10)
+        self.assertEqual(self.client.post(reverse("coupon_delete", args=[oc.pk])).status_code, 404)
+        self.client.post(reverse("coupon_delete", args=[c.pk]))
+        self.assertFalse(self.Coupon.objects.filter(pk=c.pk).exists())

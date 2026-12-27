@@ -280,6 +280,8 @@ class Order(models.Model):
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=NEW)
     delivery_type = models.CharField(max_length=6, default="home")
     delivery_price = models.PositiveIntegerField(default=0)
+    coupon_code = models.CharField(max_length=20, blank=True)
+    discount = models.PositiveIntegerField(default=0)
 
     # one-click flow: new -> confirming -> shipping -> delivered
     FLOW = {NEW: (CONFIRMING, "قيد التأكيد"), CONFIRMING: (SHIPPING, "قيد التوصيل"), SHIPPING: (DELIVERED, "تم التسليم")}
@@ -298,11 +300,40 @@ class Order(models.Model):
 
     @property
     def total(self):
-        return self.subtotal + self.delivery_price
+        return max(0, self.subtotal - self.discount) + self.delivery_price
 
     @property
     def delivery_label(self):
         return "لمكتب التوصيل" if self.delivery_type == "office" else "للمنزل"
+
+
+class Coupon(models.Model):
+    PERCENT, FIXED = "percent", "fixed"
+    KIND_CHOICES = [(PERCENT, "نسبة مئوية %"), (FIXED, "مبلغ ثابت (دج)")]
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="coupons")
+    code = models.CharField("الكود", max_length=20)
+    kind = models.CharField("نوع التخفيض", max_length=8, choices=KIND_CHOICES, default=PERCENT)
+    value = models.PositiveIntegerField("قيمة التخفيض")
+    max_uses = models.PositiveIntegerField("أقصى عدد استعمالات (اختياري)", null=True, blank=True)
+    uses = models.PositiveIntegerField(default=0)
+    active = models.BooleanField("مفعّل", default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("store", "code")]
+        ordering = ["-created_at"]
+
+    @property
+    def available(self):
+        return self.active and (self.max_uses is None or self.uses < self.max_uses)
+
+    def discount_for(self, subtotal):
+        d = subtotal * self.value // 100 if self.kind == self.PERCENT else self.value
+        return min(d, subtotal)
+
+    @property
+    def label(self):
+        return f"{self.value}%" if self.kind == self.PERCENT else f"{self.value} دج"
 
 
 class StoreMedia(models.Model):

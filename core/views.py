@@ -9,13 +9,15 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Prefetch, Sum
-from django.http import Http404, HttpResponse
+from django.core.cache import cache
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import BlockedPhoneForm, CategoryForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
-from .models import PLANS, StoreMedia, PRESET_COLORS, WILAYA_CHOICES, BlockedPhone, Category, DeliveryRate, Order, Product, ProductImage, Store
+from .forms import BlockedPhoneForm, CategoryForm, CouponForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
+from .models import PLANS, StoreMedia, PRESET_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Coupon, DeliveryRate, Order, Product, ProductImage, Store
 
 User = get_user_model()
 
@@ -148,11 +150,11 @@ def orders_export(request):
     response["Content-Disposition"] = f'attachment; filename="orders-{store.slug}.csv"'
     response.write("﻿")  # lets Excel read Arabic correctly
     writer = csv.writer(response)
-    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "اللون", "الكمية", "نوع التوصيل", "سعر التوصيل", "الإجمالي", "الحالة"])
+    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "اللون", "الكمية", "نوع التوصيل", "سعر التوصيل", "كود التخفيض", "قيمة التخفيض", "الإجمالي", "الحالة"])
     for o in store.orders.all():
         writer.writerow([
             timezone.localtime(o.created_at).strftime("%Y-%m-%d %H:%M"), _csv_safe(o.customer_name), o.phone,
-            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), _csv_safe(o.color), o.quantity, o.delivery_label, o.delivery_price, o.total,
+            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), _csv_safe(o.color), o.quantity, o.delivery_label, o.delivery_price, o.coupon_code, o.discount, o.total,
             o.get_status_display(),
         ])
     return response
@@ -312,6 +314,38 @@ def blocked(request):
 
 
 @store_view
+def coupons(request):
+    store = request.store
+    form = CouponForm(request.POST or None, store=store)
+    if request.method == "POST" and form.is_valid():
+        if store.coupons.count() >= 50:
+            messages.error(request, "وصلت إلى الحد الأقصى (50 كوداً).")
+        else:
+            c = form.save(commit=False)
+            c.store = store
+            c.save()
+            messages.success(request, "تم إنشاء الكود.")
+            return redirect("coupons")
+    return render(request, "dash_coupons.html", {"store": store, "form": form, "items": store.coupons.all()})
+
+
+@store_view
+@require_POST
+def coupon_toggle(request, pk):
+    c = get_object_or_404(Coupon, pk=pk, store=request.store)
+    c.active = not c.active
+    c.save(update_fields=["active"])
+    return redirect("coupons")
+
+
+@store_view
+@require_POST
+def coupon_delete(request, pk):
+    get_object_or_404(Coupon, pk=pk, store=request.store).delete()
+    return redirect("coupons")
+
+
+@store_view
 @require_POST
 def blocked_delete(request, pk):
     get_object_or_404(BlockedPhone, pk=pk, store=request.store).delete()
@@ -337,12 +371,32 @@ def storefront(request, slug):
         "store": store, "items": items.prefetch_related(_light_images()), "cats": cats, "current": current})
 
 
+def coupon_check(request, slug):
+    """Live preview for the order form. The real discount is always recomputed when the order is saved."""
+    store = _store_or_404(slug)
+    key = f"cpn:{request.META.get('REMOTE_ADDR', '')}"
+    n = cache.get(key, 0)
+    if n >= 30:
+        return JsonResponse({"ok": False, "msg": "محاولات كثيرة. حاول بعد قليل."}, status=429)
+    cache.set(key, n + 1, 600)
+    code = (request.GET.get("code") or "").strip().upper()[:20]
+    pid = request.GET.get("p", "")
+    product = Product.objects.filter(pk=pid, store=store, active=True).first() if pid.isdigit() else None
+    qty = request.GET.get("q", "1")
+    qty = int(qty) if qty.isdigit() and 1 <= int(qty) <= 20 else 1
+    c = Coupon.objects.filter(store=store, code=code).first() if code else None
+    if not product or not c or not c.available:
+        return JsonResponse({"ok": False, "msg": "الكود غير صالح."})
+    return JsonResponse({"ok": True, "discount": c.discount_for(product.price * qty), "msg": f"تم تطبيق تخفيض {c.label}"})
+
+
 def _product_ctx(store, product, form):
     return {
         "store": store, "product": product, "form": form,
         "delivery_json": {
             "rates": {k: list(v) for k, v in store.delivery_table().items()},
             "free_over": store.free_delivery_over, "price": product.price,
+            "pid": product.pk, "coupon_url": reverse("coupon_check", args=[store.slug]),
         },
     }
 
@@ -377,6 +431,8 @@ def storefront_product(request, slug, pk):
             form.add_error("phone", "لا يمكن قبول طلب من هذا الرقم.")
         elif recent >= 3:
             form.add_error("phone", "أرسلت عدة طلبات مؤخراً. حاول لاحقاً أو انتظر اتصال المتجر.")
+        elif d.get("coupon") and not Coupon.objects.filter(store=store, code=d["coupon"].strip().upper(), active=True).exists():
+            form.add_error("coupon", "كود التخفيض غير صالح.")
         elif product.stock is not None and d["quantity"] > product.stock:
             form.add_error("quantity", "نفد المخزون." if product.stock <= 0 else f"المتوفر فقط {product.stock} قطعة.")
         else:
@@ -388,12 +444,22 @@ def storefront_product(request, slug, pk):
                         return render(request, "shop_product.html", _product_ctx(store, product, form))
                     locked.stock -= d["quantity"]
                     locked.save(update_fields=["stock"])
+                discount, code = 0, ""
+                if d.get("coupon"):
+                    c = Coupon.objects.select_for_update().get(store=store, code=d["coupon"].strip().upper())
+                    if not c.available:
+                        form.add_error("coupon", "كود التخفيض غير صالح.")
+                        return render(request, "shop_product.html", _product_ctx(store, product, form))
+                    discount, code = c.discount_for(product.price * d["quantity"]), c.code
+                    c.uses += 1
+                    c.save(update_fields=["uses"])
                 Order.objects.create(
+                coupon_code=code, discount=discount,
                 store=store, product=product, product_name=product.name, unit_price=product.price,
                 quantity=d["quantity"], size=d.get("size", ""), color=d.get("color", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
                 delivery_type=d["delivery_type"],
-                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], product.price * d["quantity"]),
+                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], product.price * d["quantity"] - discount),
                 )
             return redirect("storefront_thanks", slug=store.slug)
     return render(request, "shop_product.html", _product_ctx(store, product, form))

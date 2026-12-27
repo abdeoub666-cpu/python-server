@@ -25,6 +25,9 @@ urlpatterns = [
     path("dashboard/categories/", views.categories, name="categories"),
     path("dashboard/categories/<int:pk>/delete/", views.category_delete, name="category_delete"),
     path("dashboard/blocked/", views.blocked, name="blocked"),
+    path("dashboard/coupons/", views.coupons, name="coupons"),
+    path("dashboard/coupons/<int:pk>/toggle/", views.coupon_toggle, name="coupon_toggle"),
+    path("dashboard/coupons/<int:pk>/delete/", views.coupon_delete, name="coupon_delete"),
     path("dashboard/blocked/<int:pk>/delete/", views.blocked_delete, name="blocked_delete"),
 
     path("s/<slug:slug>/", views.storefront, name="storefront"),
@@ -32,5 +35,6 @@ urlpatterns = [
     path("logo/<slug:slug>/", views.store_logo, name="store_logo"),
     path("cover/<slug:slug>/", views.store_cover, name="store_cover"),
     path("img/<int:pk>/", views.product_image, name="product_image"),
+    path("s/<slug:slug>/coupon/", views.coupon_check, name="coupon_check"),
     path("s/<slug:slug>/thanks/", views.storefront_thanks, name="storefront_thanks"),
 ]

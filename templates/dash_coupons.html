@@ -1,0 +1,26 @@
+{% extends "dash_base.html" %}
+{% block title %}أكواد التخفيض | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>أكواد التخفيض</h1></div>
+<div class="panel" style="max-width:640px">
+<p style="margin-bottom:16px">أنشئ كوداً مثل <b dir="ltr">RAMADAN10</b> وشاركه مع زبائنك. يكتبه الزبون في فورم الطلب فيُخصم من سعر المنتجات.</p>
+<form method="post" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.code %}
+{% include "_field.html" with field=form.kind %}
+{% include "_field.html" with field=form.value %}
+{% include "_field.html" with field=form.max_uses %}
+<button class="btn" type="submit">إنشاء الكود</button>
+</form>
+</div>
+<div class="panel" style="max-width:640px">
+{% if items %}
+<ul class="rank">{% for c in items %}
+<li><span><b dir="ltr">{{ c.code }}</b> · تخفيض {{ c.label }}<br><small>استُعمل {{ c.uses }}{% if c.max_uses %} من {{ c.max_uses }}{% endif %} مرة{% if not c.available %} · <b>غير متاح</b>{% endif %}</small></span>
+<span class="inline">
+<form method="post" action="{% url 'coupon_toggle' c.pk %}">{% csrf_token %}<button class="btn btn-line btn-sm" type="submit">{% if c.active %}إيقاف{% else %}تفعيل{% endif %}</button></form>
+<form method="post" action="{% url 'coupon_delete' c.pk %}" onsubmit="return confirm('حذف هذا الكود؟')">{% csrf_token %}<button class="btn btn-danger btn-sm" type="submit">حذف</button></form>
+</span></li>
+{% endfor %}</ul>
+{% else %}<p class="empty">لا توجد أكواد بعد.</p>{% endif %}
+</div>
+{% endblock %}

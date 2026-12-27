@@ -22,7 +22,9 @@
 {% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
 <div class="summary" id="summary" hidden>
 <div><span>سعر المنتج</span><b id="s-sub"></b></div>
+<div id="s-disc-row" hidden><span>تخفيض</span><b id="s-disc" style="color:#16A34A"></b></div>
 <div><span>التوصيل</span><b id="s-del"></b></div>
+<p id="s-cmsg" style="font-size:14px;margin:0"></p>
 <div class="sum-total"><span>المجموع</span><b id="s-total"></b></div>
 </div>
 <button class="btn btn-lg" type="submit" style="width:100%;background:{{ store.display_color }};color:{{ store.on_color }}">تأكيد الطلب</button>
@@ -35,15 +37,17 @@
 <script>
 (function(){
 var D=JSON.parse(document.getElementById("delivery-data").textContent);
+var disc=0,cbox=document.getElementById("id_coupon"),ct=null;
 var w=document.getElementById("id_wilaya"),q=document.getElementById("id_quantity");
 if(!w||!q)return;
 function kind(){var r=document.querySelector('input[name="delivery_type"]:checked');return r?r.value:"home";}
 function fmt(n){return n+" دج";}
 function upd(){
 var box=document.getElementById("summary");
-var qty=Math.max(1,Math.min(20,parseInt(q.value)||1)),sub=D.price*qty;
+var qty=Math.max(1,Math.min(20,parseInt(q.value)||1)),sub0=D.price*qty,sub=Math.max(0,sub0-disc);
+document.getElementById("s-disc-row").hidden=!disc;document.getElementById("s-disc").textContent="-"+fmt(disc);
 box.hidden=false;
-document.getElementById("s-sub").textContent=fmt(sub);
+document.getElementById("s-sub").textContent=fmt(sub0);
 var del=document.getElementById("s-del"),tot=sub;
 if(!w.value){del.textContent="اختر الولاية";}
 else{
@@ -53,6 +57,13 @@ del.textContent=p?fmt(p):"مجاني";tot=sub+p;}
 document.getElementById("s-total").textContent=fmt(tot);}
 [w,q].forEach(function(e){e.addEventListener("input",upd);e.addEventListener("change",upd);});
 document.querySelectorAll('input[name="delivery_type"]').forEach(function(e){e.addEventListener("change",upd);});
+function chk(){
+var code=(cbox.value||"").trim(),m=document.getElementById("s-cmsg");
+if(!code){disc=0;m.textContent="";upd();return;}
+var qty=Math.max(1,Math.min(20,parseInt(q.value)||1));
+fetch(D.coupon_url+"?code="+encodeURIComponent(code)+"&p="+D.pid+"&q="+qty).then(function(r){return r.json();}).then(function(j){
+disc=j.ok?j.discount:0;m.textContent=j.msg;m.style.color=j.ok?"#16A34A":"#DC2626";upd();}).catch(function(){});}
+if(cbox){cbox.addEventListener("input",function(){clearTimeout(ct);ct=setTimeout(chk,500);});q.addEventListener("change",chk);}
 upd();
 })();
 document.querySelectorAll(".gthumb").forEach(function(b){b.addEventListener("click",function(){document.getElementById("main-img").src=b.dataset.src;});});

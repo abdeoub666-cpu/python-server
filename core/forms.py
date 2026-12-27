@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 
 from .images import ImageError, process_image
 from .models import (HEX_RE, PRODUCT_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage,
-                     Store, StoreMedia)
+                     Store, StoreMedia, Coupon)
 
 User = get_user_model()
 PHONE_RE = re.compile(r"^0[567]\d{8}$")
@@ -314,6 +314,8 @@ class OrderForm(forms.Form):
     commune = forms.CharField(label="البلدية", max_length=60)
     address = forms.CharField(label="العنوان (اختياري)", max_length=200, required=False)
     quantity = forms.IntegerField(label="الكمية", min_value=1, max_value=20, initial=1)
+    coupon = forms.CharField(label="كود التخفيض (اختياري)", max_length=20, required=False,
+                             widget=forms.TextInput(attrs={"dir": "ltr", "autocomplete": "off", "placeholder": "CODE"}))
     delivery_type = forms.ChoiceField(
         label="التوصيل", choices=[("home", "للمنزل"), ("office", "لمكتب التوصيل")],
         widget=forms.RadioSelect, initial="home")
@@ -327,7 +329,7 @@ class OrderForm(forms.Form):
         if colors:
             self.fields["color"] = forms.ChoiceField(
                 label="اللون", choices=[(x, x) for x in colors], widget=SwatchRadio)
-        order = ["customer_name", "phone", "wilaya", "commune", "address", "color", "size", "quantity", "delivery_type"]
+        order = ["customer_name", "phone", "wilaya", "commune", "address", "color", "size", "quantity", "delivery_type", "coupon"]
         self.order_fields([f for f in order if f in self.fields])
 
     def clean_phone(self):
@@ -349,6 +351,37 @@ class BlockedPhoneForm(forms.ModelForm):
         if not PHONE_RE.match(phone):
             raise ValidationError("أدخل رقماً صحيحاً من 10 أرقام يبدأ بـ 05 أو 06 أو 07.")
         return phone
+
+
+class CouponForm(forms.ModelForm):
+    class Meta:
+        model = Coupon
+        fields = ["code", "kind", "value", "max_uses"]
+        widgets = {"code": forms.TextInput(attrs={"dir": "ltr", "placeholder": "RAMADAN10"})}
+
+    def __init__(self, *args, store=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.store = store
+
+    def clean_code(self):
+        code = (self.cleaned_data["code"] or "").strip().upper()
+        if not re.match(r"^[A-Z0-9_\-]{3,20}$", code):
+            raise ValidationError("الكود: 3 إلى 20 حرفاً إنجليزياً أو أرقاماً (بدون مسافات).")
+        if self.store and Coupon.objects.filter(store=self.store, code=code).exists():
+            raise ValidationError("هذا الكود موجود عندك.")
+        return code
+
+    def clean(self):
+        data = super().clean()
+        v, kind = data.get("value"), data.get("kind")
+        if v is not None:
+            if v < 1:
+                self.add_error("value", "أدخل قيمة أكبر من 0.")
+            elif kind == Coupon.PERCENT and v > 90:
+                self.add_error("value", "النسبة لا تتجاوز 90%.")
+            elif v > 1000000:
+                self.add_error("value", "قيمة كبيرة جداً.")
+        return data
 
 
 MAX_CATEGORIES = 30
