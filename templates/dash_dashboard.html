@@ -21,7 +21,18 @@
 {% endif %}
 </div>
 
+{% if low_stock %}<div class="panel"><h2>مخزون على وشك النفاد</h2>
+<ul class="rank">{% for p in low_stock %}<li><span>{{ p.name }}</span><b>{% if p.stock == 0 %}نفد{% else %}{{ p.stock }}{% endif %}</b></li>{% endfor %}</ul></div>{% endif %}
+
 {% if level >= 2 %}
+<div class="stats">
+<div class="stat"><small>مبيعات هذا الشهر (دج)</small><b>{{ month_revenue }}</b></div>
+<div class="stat"><small>متوسط قيمة الطلب (دج)</small><b>{{ avg_order }}</b></div>
+<div class="stat"><small>نسبة التسليم</small><b>{{ rate_delivered }}%</b></div>
+<div class="stat"><small>نسبة الإلغاء والإرجاع</small><b>{{ rate_bad }}%</b></div>
+</div>
+<div class="panel"><h2>الطلبات في آخر 7 أيام</h2>
+<div class="bars">{% for d in week %}<div class="bar"><b>{{ d.n }}</b><i style="height:{{ d.h }}px"></i><small>{{ d.label }}</small></div>{% endfor %}</div></div>
 <div class="panel"><h2>الطلبات حسب الحالة</h2>
 <ul class="rank">{% for label, n in statuses %}<li><span>{{ label }}</span><b>{{ n }}</b></li>{% endfor %}</ul></div>
 {% else %}

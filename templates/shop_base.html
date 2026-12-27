@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block body %}
 <header class="shop-head" style="background:{{ store.display_color }};color:{{ store.on_color }}"><div class="wrap">
-<a href="{% url 'storefront' store.slug %}"><b>{{ store.name }}</b></a>
+<a href="{% url 'storefront' store.slug %}" class="brand">{% if store.has_logo %}<img class="logo" src="{% url 'store_logo' store.slug %}?v={{ store.media_v }}" alt="">{% endif %}<b>{{ store.name }}</b></a>
+{% if store.phone %}<div class="contact">
+<a class="cbtn" href="tel:{{ store.phone }}" aria-label="اتصال">اتصال</a>
+<a class="cbtn" href="https://wa.me/{{ store.wa_number }}" target="_blank" rel="noopener" aria-label="واتساب">واتساب</a>
+</div>{% endif %}
 </div></header>
 <main class="shop-main"><div class="wrap">
 {% block content %}{% endblock %}

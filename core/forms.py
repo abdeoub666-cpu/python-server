@@ -7,7 +7,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
 from .images import ImageError, process_image
-from .models import HEX_RE, PRODUCT_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage, Store
+from .models import (HEX_RE, PRODUCT_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage,
+                     Store, StoreMedia)
 
 User = get_user_model()
 PHONE_RE = re.compile(r"^0[567]\d{8}$")
@@ -69,9 +70,61 @@ class SignupForm(forms.Form):
 
 
 class StoreSettingsForm(forms.ModelForm):
+    logo = forms.FileField(label="شعار المتجر", required=False,
+                           widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}))
+    cover = forms.FileField(label="صورة الغلاف", required=False,
+                            widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}))
+    phone = forms.CharField(label="رقم هاتف المتجر (يظهر للزبائن)", required=False, max_length=20,
+                            widget=forms.TextInput(attrs={"dir": "ltr", "inputmode": "tel", "placeholder": "05XXXXXXXX"}))
+    remove_logo = forms.BooleanField(label="حذف الشعار", required=False)
+    remove_cover = forms.BooleanField(label="حذف الغلاف", required=False)
+
     class Meta:
         model = Store
-        fields = ["name", "color"]
+        fields = ["name", "color", "phone"]
+
+    def clean_phone(self):
+        raw = self.cleaned_data.get("phone") or ""
+        if not raw.strip():
+            return ""
+        phone = normalize_phone(raw)
+        if not PHONE_RE.match(phone):
+            raise ValidationError("أدخل رقماً صحيحاً من 10 أرقام يبدأ بـ 05 أو 06 أو 07.")
+        return phone
+
+    def _image(self, name, max_side):
+        f = self.cleaned_data.get(name)
+        if not f:
+            return None
+        try:
+            return process_image(f, max_side=max_side)
+        except ImageError as e:
+            self.add_error(name, str(e))
+            return None
+
+    def clean(self):
+        data = super().clean()
+        self._logo = self._image("logo", 400)
+        self._cover = self._image("cover", 1600)
+        return data
+
+    def save(self, commit=True):
+        store = super().save(commit=commit)
+        media, _ = StoreMedia.objects.get_or_create(store=store)
+        changed = False
+        if self._logo:
+            media.logo, store.has_logo, changed = self._logo, True, True
+        elif self.cleaned_data.get("remove_logo"):
+            media.logo, store.has_logo, changed = None, False, True
+        if self._cover:
+            media.cover, store.has_cover, changed = self._cover, True, True
+        elif self.cleaned_data.get("remove_cover"):
+            media.cover, store.has_cover, changed = None, False, True
+        if changed:
+            media.save()
+            store.media_v += 1
+            store.save(update_fields=["has_logo", "has_cover", "media_v"])
+        return store
 
     def clean_color(self):
         color = (self.cleaned_data["color"] or "").upper()
@@ -139,7 +192,7 @@ class ProductForm(forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ["name", "category", "description", "price", "old_price", "active"]
+        fields = ["name", "category", "description", "price", "old_price", "stock", "active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, store=None, **kwargs):
@@ -149,6 +202,7 @@ class ProductForm(forms.ModelForm):
         self.fields["category"].empty_label = "بدون فئة"
         self.fields["category"].label = "الفئة"
         self.fields["category"].required = False
+        self.fields["stock"].help_text = "اتركها فارغة إذا كانت الكمية غير محدودة."
         self.processed_images = []
         self.removed_ids = []
         if self.instance.pk:

@@ -79,10 +79,18 @@ class Store(models.Model):
     delivery_home = models.PositiveIntegerField("سعر التوصيل للمنزل (افتراضي)", default=0)
     delivery_office = models.PositiveIntegerField("سعر التوصيل لمكتب التوصيل (افتراضي)", default=0)
     free_delivery_over = models.PositiveIntegerField("توصيل مجاني فوق مبلغ", null=True, blank=True)
+    phone = models.CharField("هاتف المتجر", max_length=10, blank=True)
+    has_logo = models.BooleanField(default=False)
+    has_cover = models.BooleanField(default=False)
+    media_v = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+    @property
+    def wa_number(self):
+        return "213" + self.phone[1:] if self.phone else ""
 
     def delivery_table(self):
         """{wilaya: (home, office)} with the store defaults filled in."""
@@ -212,6 +220,7 @@ class Product(models.Model):
     sizes = models.CharField("المقاسات", max_length=200, blank=True)
     colors = models.CharField("الألوان", max_length=300, blank=True)
     active = models.BooleanField("ظاهر في المتجر", default=True)
+    stock = models.PositiveIntegerField("الكمية في المخزون", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -219,6 +228,14 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def sold_out(self):
+        return self.stock is not None and self.stock <= 0
+
+    @property
+    def low_stock(self):
+        return self.stock is not None and 0 < self.stock <= 5
 
     @property
     def discount_percent(self):
@@ -286,6 +303,13 @@ class Order(models.Model):
     @property
     def delivery_label(self):
         return "لمكتب التوصيل" if self.delivery_type == "office" else "للمنزل"
+
+
+class StoreMedia(models.Model):
+    """Logo and cover pictures live in their own table so they are not loaded on every request."""
+    store = models.OneToOneField(Store, on_delete=models.CASCADE, related_name="media")
+    logo = models.BinaryField(null=True, blank=True)
+    cover = models.BinaryField(null=True, blank=True)
 
 
 class DeliveryRate(models.Model):

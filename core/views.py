@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import BlockedPhoneForm, CategoryForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
-from .models import PLANS, PRESET_COLORS, WILAYA_CHOICES, BlockedPhone, Category, DeliveryRate, Order, Product, ProductImage, Store
+from .models import PLANS, StoreMedia, PRESET_COLORS, WILAYA_CHOICES, BlockedPhone, Category, DeliveryRate, Order, Product, ProductImage, Store
 
 User = get_user_model()
 
@@ -71,8 +71,26 @@ def dashboard(request):
         "today": orders.filter(created_at__gte=today_start).count(),
         "recent": orders[:6],
     }
+    ctx["low_stock"] = list(store.products.filter(stock__isnull=False, stock__lte=5).order_by("stock")[:8])
     if level >= 2:
         ctx["month"] = orders.filter(created_at__gte=month_start).count()
+        days = [today_start - timedelta(days=i) for i in range(6, -1, -1)]
+        counts = {d.date(): 0 for d in days}
+        for created in orders.filter(created_at__gte=days[0]).values_list("created_at", flat=True):
+            k = timezone.localtime(created).date()
+            if k in counts:
+                counts[k] += 1
+        top = max(counts.values()) or 1
+        ctx["week"] = [{"label": d.strftime("%d/%m"), "n": counts[d.date()], "h": max(4, round(counts[d.date()] * 100 / top)) if counts[d.date()] else 4} for d in days]
+        delivered = orders.filter(status=Order.DELIVERED)
+        n_deliv = delivered.count()
+        revenue = sum(o.total for o in delivered)
+        ctx["avg_order"] = round(revenue / n_deliv) if n_deliv else 0
+        ctx["month_revenue"] = sum(o.total for o in delivered.filter(created_at__gte=month_start))
+        total_n = ctx["total"]
+        ctx["rate_delivered"] = round(n_deliv * 100 / total_n) if total_n else 0
+        bad = orders.filter(status__in=[Order.CANCELLED, Order.RETURNED]).count()
+        ctx["rate_bad"] = round(bad * 100 / total_n) if total_n else 0
         by_status = dict(orders.values_list("status").annotate(n=Count("id")))
         ctx["statuses"] = [(label, by_status.get(code, 0)) for code, label in Order.STATUS_CHOICES]
         ctx["revenue"] = sum(o.total for o in orders.filter(status=Order.DELIVERED))
@@ -100,9 +118,17 @@ def orders(request):
 def order_status(request, pk):
     order = get_object_or_404(Order, pk=pk, store=request.store)
     new = request.POST.get("status")
-    if new in dict(Order.STATUS_CHOICES):
-        order.status = new
-        order.save(update_fields=["status"])
+    if new in dict(Order.STATUS_CHOICES) and new != order.status:
+        gone = (Order.CANCELLED, Order.RETURNED)
+        with transaction.atomic():
+            if order.product_id and ((new in gone) != (order.status in gone)):
+                p = Product.objects.select_for_update().get(pk=order.product_id)
+                if p.stock is not None:
+                    # cancelled / returned: the pieces go back on the shelf; reopened: take them again
+                    p.stock = p.stock + order.quantity if new in gone else max(0, p.stock - order.quantity)
+                    p.save(update_fields=["stock"])
+            order.status = new
+            order.save(update_fields=["status"])
     return redirect(request.POST.get("next") if (request.POST.get("next") or "").startswith("/dashboard/") else "orders")
 
 
@@ -230,7 +256,7 @@ def delivery(request):
 @store_view
 def store_settings(request):
     store = request.store
-    form = StoreSettingsForm(request.POST or None, instance=store)
+    form = StoreSettingsForm(request.POST or None, request.FILES or None, instance=store)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "تم حفظ إعدادات المتجر.")
@@ -311,6 +337,34 @@ def storefront(request, slug):
         "store": store, "items": items.prefetch_related(_light_images()), "cats": cats, "current": current})
 
 
+def _product_ctx(store, product, form):
+    return {
+        "store": store, "product": product, "form": form,
+        "delivery_json": {
+            "rates": {k: list(v) for k, v in store.delivery_table().items()},
+            "free_over": store.free_delivery_over, "price": product.price,
+        },
+    }
+
+
+def _media_response(store, field):
+    media = StoreMedia.objects.filter(store=store).values_list(field, flat=True).first()
+    if not media:
+        raise Http404
+    response = HttpResponse(bytes(media), content_type="image/jpeg")
+    response["Cache-Control"] = "public, max-age=86400"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def store_logo(request, slug):
+    return _media_response(_store_or_404(slug), "logo")
+
+
+def store_cover(request, slug):
+    return _media_response(_store_or_404(slug), "cover")
+
+
 def storefront_product(request, slug, pk):
     store = _store_or_404(slug)
     product = get_object_or_404(Product.objects.prefetch_related(_light_images()), pk=pk, store=store, active=True)
@@ -323,22 +377,26 @@ def storefront_product(request, slug, pk):
             form.add_error("phone", "لا يمكن قبول طلب من هذا الرقم.")
         elif recent >= 3:
             form.add_error("phone", "أرسلت عدة طلبات مؤخراً. حاول لاحقاً أو انتظر اتصال المتجر.")
+        elif product.stock is not None and d["quantity"] > product.stock:
+            form.add_error("quantity", "نفد المخزون." if product.stock <= 0 else f"المتوفر فقط {product.stock} قطعة.")
         else:
-            Order.objects.create(
+            with transaction.atomic():
+                locked = Product.objects.select_for_update().get(pk=product.pk)
+                if locked.stock is not None:
+                    if d["quantity"] > locked.stock:
+                        form.add_error("quantity", "نفد المخزون." if locked.stock <= 0 else f"المتوفر فقط {locked.stock} قطعة.")
+                        return render(request, "shop_product.html", _product_ctx(store, product, form))
+                    locked.stock -= d["quantity"]
+                    locked.save(update_fields=["stock"])
+                Order.objects.create(
                 store=store, product=product, product_name=product.name, unit_price=product.price,
                 quantity=d["quantity"], size=d.get("size", ""), color=d.get("color", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
                 delivery_type=d["delivery_type"],
                 delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], product.price * d["quantity"]),
-            )
+                )
             return redirect("storefront_thanks", slug=store.slug)
-    return render(request, "shop_product.html", {
-        "store": store, "product": product, "form": form,
-        "delivery_json": {
-            "rates": {k: list(v) for k, v in store.delivery_table().items()},
-            "free_over": store.free_delivery_over, "price": product.price,
-        },
-    })
+    return render(request, "shop_product.html", _product_ctx(store, product, form))
 
 
 def storefront_thanks(request, slug):

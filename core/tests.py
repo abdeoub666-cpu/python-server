@@ -614,3 +614,110 @@ class DeliveryTests(TestCase):
         other, _ = make_store(email="b@test.com", slug="dl2")
         self.assertEqual(other.delivery_home, 0)
         self.assertEqual(other.delivery_table()["19 - سطيف"], (0, 0))
+
+
+import io  # noqa: E402
+
+from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
+from PIL import Image  # noqa: E402
+
+
+def png_file(name="x.png", size=(50, 30)):
+    buf = io.BytesIO()
+    Image.new("RGB", size, (200, 30, 30)).save(buf, "PNG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
+
+
+class StockTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="stk")
+        self.p = Product.objects.create(store=self.store, name="قميص", price=1000, stock=3)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+
+    def test_order_decrements_stock(self):
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 2})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.stock, 1)
+
+    def test_cannot_order_more_than_stock_or_when_sold_out(self):
+        r = self.client.post(self.url, {**ORDER_DATA, "quantity": 4})
+        self.assertEqual((r.status_code, Order.objects.count()), (200, 0))
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 3})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.stock, 0)
+        r = self.client.post(self.url, {**ORDER_DATA, "phone": "0661234567"})
+        self.assertEqual(Order.objects.count(), 1)
+        self.assertContains(self.client.get(self.url), "نفد المخزون")
+
+    def test_unlimited_when_blank(self):
+        self.p.stock = None
+        self.p.save()
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 9})
+        self.assertEqual(Order.objects.count(), 1)
+
+    def test_cancel_restores_stock_and_reopen_takes_again(self):
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 2})
+        o = Order.objects.get()
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        self.client.post(reverse("order_status", args=[o.pk]), {"status": "cancelled"})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.stock, 3)
+        self.client.post(reverse("order_status", args=[o.pk]), {"status": "cancelled"})  # again: no double add
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.stock, 3)
+        self.client.post(reverse("order_status", args=[o.pk]), {"status": "new"})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.stock, 1)
+
+
+class MediaAndPhoneTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="med")
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+
+    def post(self, **extra):
+        return self.client.post(reverse("store_settings"), {"name": "N", "color": self.store.color, **extra})
+
+    def test_logo_cover_and_phone(self):
+        r = self.post(phone="0551 23 45 67", logo=png_file(), cover=png_file(size=(2000, 600)))
+        self.assertRedirects(r, reverse("store_settings"))
+        self.store.refresh_from_db()
+        self.assertEqual((self.store.phone, self.store.has_logo, self.store.has_cover), ("0551234567", True, True))
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("store_logo", args=["med"])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("store_cover", args=["med"])).status_code, 200)
+        page = self.client.get(reverse("storefront", args=["med"]))
+        self.assertContains(page, "wa.me/213551234567")
+
+    def test_bad_phone_and_fake_image_rejected(self):
+        self.assertEqual(self.post(phone="123").status_code, 200)
+        fake = SimpleUploadedFile("a.png", b"<script>alert(1)</script>", content_type="image/png")
+        self.assertEqual(self.post(phone="", logo=fake).status_code, 200)
+        self.store.refresh_from_db()
+        self.assertFalse(self.store.has_logo)
+
+    def test_remove_logo_and_no_logo_404(self):
+        self.post(phone="", logo=png_file())
+        self.post(phone="", remove_logo="on")
+        self.store.refresh_from_db()
+        self.assertFalse(self.store.has_logo)
+        self.assertEqual(self.client.get(reverse("store_logo", args=["med"])).status_code, 404)
+
+
+class StatsTests(TestCase):
+    def test_dashboard_with_stats_and_low_stock(self):
+        store, user = make_store(slug="sts")
+        store.plan = PLAN_MONTHLY
+        store.plan_expires_at = timezone.now() + timedelta(days=5)
+        store.save()
+        p = Product.objects.create(store=store, name="ص", price=500, stock=2)
+        Order.objects.create(store=store, product=p, product_name="ص", unit_price=500, quantity=2,
+                             customer_name="a", phone="0551234567", wilaya="19 - سطيف", commune="x",
+                             status=Order.DELIVERED, delivery_price=300)
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        r = self.client.get(reverse("dashboard"))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.context["avg_order"], 1300)
+        self.assertEqual(r.context["rate_delivered"], 100)
+        self.assertEqual(sum(d["n"] for d in r.context["week"]), 1)
+        self.assertEqual(len(r.context["low_stock"]), 1)

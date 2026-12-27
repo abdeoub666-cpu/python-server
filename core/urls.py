@@ -29,6 +29,8 @@ urlpatterns = [
 
     path("s/<slug:slug>/", views.storefront, name="storefront"),
     path("s/<slug:slug>/p/<int:pk>/", views.storefront_product, name="storefront_product"),
+    path("logo/<slug:slug>/", views.store_logo, name="store_logo"),
+    path("cover/<slug:slug>/", views.store_cover, name="store_cover"),
     path("img/<int:pk>/", views.product_image, name="product_image"),
     path("s/<slug:slug>/thanks/", views.storefront_thanks, name="storefront_thanks"),
 ]

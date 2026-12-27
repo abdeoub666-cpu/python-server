@@ -13,8 +13,12 @@
 {% if product.description %}<p style="margin-top:12px;color:var(--ink2);white-space:pre-line">{{ product.description }}</p>{% endif %}
 </div>
 <div>
+{% if product.sold_out %}
+<div class="panel"><h2>نفد المخزون</h2><p style="color:var(--muted)">هذا المنتج غير متوفر حالياً.{% if store.phone %} يمكنك الاتصال بالمتجر: <b dir="ltr">{{ store.phone }}</b>{% endif %}</p></div>
+{% else %}
 <form method="post" class="panel" novalidate>{% csrf_token %}
 <h2>اطلب الآن، والدفع عند الاستلام</h2>
+{% if product.low_stock %}<p class="stock-note">بقي {{ product.stock }} قطع فقط</p>{% endif %}
 {% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
 <div class="summary" id="summary" hidden>
 <div><span>سعر المنتج</span><b id="s-sub"></b></div>
@@ -23,6 +27,8 @@
 </div>
 <button class="btn btn-lg" type="submit" style="width:100%;background:{{ store.display_color }};color:{{ store.on_color }}">تأكيد الطلب</button>
 </form>
+{% endif %}
+{% if store.phone %}<p class="auth-foot" style="margin-top:12px">للاستفسار: <a href="tel:{{ store.phone }}" dir="ltr" style="font-weight:700">{{ store.phone }}</a> · <a href="https://wa.me/{{ store.wa_number }}" target="_blank" rel="noopener" style="font-weight:700">واتساب</a></p>{% endif %}
 </div>
 </div>
 {{ delivery_json|json_script:"delivery-data" }}
@@ -30,6 +36,7 @@
 (function(){
 var D=JSON.parse(document.getElementById("delivery-data").textContent);
 var w=document.getElementById("id_wilaya"),q=document.getElementById("id_quantity");
+if(!w||!q)return;
 function kind(){var r=document.querySelector('input[name="delivery_type"]:checked');return r?r.value:"home";}
 function fmt(n){return n+" دج";}
 function upd(){

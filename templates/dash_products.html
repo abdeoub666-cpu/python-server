@@ -11,13 +11,14 @@
 <div class="panel">
 {% if items %}
 <div class="table-wrap"><table class="t" style="min-width:560px">
-<thead><tr><th></th><th>المنتج</th><th>السعر</th><th>الحالة</th><th></th></tr></thead>
+<thead><tr><th></th><th>المنتج</th><th>السعر</th><th>المخزون</th><th>الحالة</th><th></th></tr></thead>
 <tbody>
 {% for p in items %}
 <tr>
 <td>{% with first=p.images.all.0 %}{% if first %}<img class="thumb" src="{% url 'product_image' first.pk %}" alt="" loading="lazy">{% elif p.image_url %}<img class="thumb" src="{{ p.image_url }}" alt="" loading="lazy">{% else %}<div class="thumb"></div>{% endif %}{% endwith %}</td>
 <td><b>{{ p.name }}</b>{% if p.category %}<br><small>{{ p.category.name }}</small>{% endif %}</td>
 <td>{{ p.price }} دج</td>
+<td>{% if p.stock is None %}<small>غير محدود</small>{% elif p.sold_out %}<span class="badge b-cancelled">نفد</span>{% elif p.low_stock %}<span class="badge b-new">{{ p.stock }} فقط</span>{% else %}{{ p.stock }}{% endif %}</td>
 <td>{% if p.active %}<span class="badge b-delivered">ظاهر</span>{% else %}<span class="badge b-cancelled">مخفي</span>{% endif %}</td>
 <td><div class="inline">
 <a class="btn btn-line btn-sm" href="{% url 'product_edit' p.pk %}">تعديل</a>

@@ -12,6 +12,7 @@ class StoreAdmin(admin.ModelAdmin):
     search_fields = ("name", "slug", "owner__email")
     list_filter = ("plan",)
     actions = ["activate_weekly", "activate_weekly_plus", "activate_monthly_lite", "activate_monthly"]
+    exclude = ("media_v", "has_logo", "has_cover", "delivery_home", "delivery_office", "free_delivery_over")
 
     def save_model(self, request, obj, form, change):
         """If the admin picks a paid plan by hand and forgets the end date, set it automatically."""

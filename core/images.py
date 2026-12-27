@@ -15,7 +15,7 @@ class ImageError(Exception):
     pass
 
 
-def process_image(uploaded):
+def process_image(uploaded, max_side=MAX_SIDE):
     """Checks that the file is a real picture, then returns a clean, resized JPEG as bytes.
     Re-encoding also removes hidden metadata and anything that is not pixels."""
     if uploaded.size > MAX_UPLOAD_BYTES:
@@ -26,7 +26,7 @@ def process_image(uploaded):
             raise ImageError("الصيغ المسموحة: JPG وPNG وWEBP.")
         if img.width * img.height > MAX_PIXELS:
             raise ImageError("أبعاد الصورة كبيرة جداً.")
-        img.draft("RGB", (MAX_SIDE, MAX_SIDE))  # cheap downscale while loading JPEG
+        img.draft("RGB", (max_side, max_side))  # cheap downscale while loading JPEG
         img = ImageOps.exif_transpose(img)
         if img.mode in ("RGBA", "LA", "P"):
             img = img.convert("RGBA")
@@ -35,7 +35,7 @@ def process_image(uploaded):
             img = background
         else:
             img = img.convert("RGB")
-        img.thumbnail((MAX_SIDE, MAX_SIDE))
+        img.thumbnail((max_side, max_side))
         out = io.BytesIO()
         img.save(out, "JPEG", quality=82, optimize=True)
         return out.getvalue()
