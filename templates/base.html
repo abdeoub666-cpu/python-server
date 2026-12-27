@@ -3,10 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Vance{% endblock %}</title>
+<title>{% block title %}{{ seo.title|default:"Vance" }}{% endblock %}</title>
+<meta name="description" content="{{ seo.description|default:'Vance منصة جزائرية لإنشاء متجرك الإلكتروني وإدارة الطلبات بسهولة.' }}">
+{% block robots %}<meta name="robots" content="{{ seo.robots|default:'index,follow,max-image-preview:large' }}">{% endblock %}
+<link rel="canonical" href="{{ canonical }}">
+<meta name="theme-color" content="#2563EB">
+{% if google_verification %}<meta name="google-site-verification" content="{{ google_verification }}">{% endif %}
+<meta property="og:site_name" content="Vance">
+<meta property="og:locale" content="ar_DZ">
+<meta property="og:type" content="{{ seo.og_type|default:'website' }}">
+<meta property="og:title" content="{{ seo.title|default:'Vance' }}">
+<meta property="og:description" content="{{ seo.description|default:'Vance منصة جزائرية لإنشاء متجرك الإلكتروني وإدارة الطلبات بسهولة.' }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ seo.image|default:og_default }}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{ seo.title|default:'Vance' }}">
+<meta name="twitter:description" content="{{ seo.description|default:'Vance منصة جزائرية لإنشاء متجرك الإلكتروني وإدارة الطلبات بسهولة.' }}">
+<meta name="twitter:image" content="{{ seo.image|default:og_default }}">
+<link rel="icon" href="{% static 'favicon.svg' %}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{% static 'icon-512.png' %}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="{% static 'app.css' %}">
+{% if seo.ld %}<script type="application/ld+json">{{ seo.ld|safe }}</script>{% endif %}
 {% block head %}{% endblock %}
 </head>
 <body>

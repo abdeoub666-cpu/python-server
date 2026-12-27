@@ -788,3 +788,72 @@ class CouponTests(TestCase):
         self.assertEqual(self.client.post(reverse("coupon_delete", args=[oc.pk])).status_code, 404)
         self.client.post(reverse("coupon_delete", args=[c.pk]))
         self.assertFalse(self.Coupon.objects.filter(pk=c.pk).exists())
+
+
+class SeoTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="seo")
+        self.p = Product.objects.create(store=self.store, name="حذاء رياضي", price=2500, description="حذاء مريح للجري")
+        Product.objects.create(store=self.store, name="مخفي", price=100, active=False)
+
+    def test_robots_and_sitemap(self):
+        r = self.client.get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        t = r.content.decode()
+        self.assertIn("Disallow: /dashboard/", t)
+        self.assertIn("Sitemap: http://testserver/sitemap.xml", t)
+        self.assertNotIn("Disallow: /\n", t)
+        x = self.client.get("/sitemap.xml").content.decode()
+        self.assertIn("<loc>http://testserver/</loc>", x)
+        self.assertIn("/s/seo/", x)
+        self.assertIn(f"/s/seo/p/{self.p.pk}/", x)
+        self.assertEqual(x.count("/p/"), 1)            # the hidden product is not listed
+        import xml.dom.minidom
+        xml.dom.minidom.parseString(x.encode())        # well-formed
+
+    def test_home_meta_and_schema(self):
+        h = self.client.get("/").content.decode()
+        for needle in ('<link rel="canonical" href="http://testserver/">', 'property="og:title"', 'name="description"',
+                       "application/ld+json", '"@type": "Organization"', '"@type": "FAQPage"', "index,follow"):
+            self.assertIn(needle, h)
+        self.assertEqual(h.count("<h1"), 1)
+        self.assertNotIn("noindex", h)
+
+    def test_product_page_schema_and_canonical_without_query(self):
+        h = self.client.get(f"/s/seo/p/{self.p.pk}/?utm=x").content.decode()
+        self.assertIn(f'<link rel="canonical" href="http://testserver/s/seo/p/{self.p.pk}/">', h)
+        self.assertIn('"@type": "Product"', h)
+        self.assertIn('"price": "2500"', h)
+        self.assertIn('"priceCurrency": "DZD"', h)
+        self.assertIn("InStock", h)
+
+    def test_store_page_and_empty_store_noindex(self):
+        h = self.client.get("/s/seo/?c=1").content.decode()
+        self.assertIn('<link rel="canonical" href="http://testserver/s/seo/">', h)
+        self.assertIn("OnlineStore", h)
+        other, _ = make_store(email="e@test.com", slug="empty")
+        self.assertIn('content="noindex,follow"', self.client.get("/s/empty/").content.decode())
+
+    def test_private_pages_are_noindex(self):
+        self.assertIn("noindex", self.client.get("/login/").content.decode())
+        r = self.client.get("/login/")
+        self.assertIn("noindex", r["X-Robots-Tag"])
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        r = self.client.get("/dashboard/")
+        self.assertIn("noindex", r.content.decode())
+        self.assertIn("noindex", r["X-Robots-Tag"])
+        self.assertIn("noindex", self.client.get("/s/seo/thanks/").content.decode())
+
+    def test_json_ld_is_escaped(self):
+        self.p.name = "</script><b>x"
+        self.p.save()
+        h = self.client.get(f"/s/seo/p/{self.p.pk}/").content.decode()
+        self.assertNotIn("</script><b>", h)
+
+    def test_all_internal_links_on_home_work(self):
+        import re
+        h = self.client.get("/").content.decode()
+        for href in set(re.findall(r'href="(/[^"#]*)"', h)):
+            if href.startswith("/static/"):
+                continue
+            self.assertIn(self.client.get(href).status_code, (200, 302), href)

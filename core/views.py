@@ -12,10 +12,12 @@ from django.db.models import Count, Prefetch, Sum
 from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from .seo import abs_url, clip, ld
 from .forms import BlockedPhoneForm, CategoryForm, CouponForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
 from .models import PLANS, StoreMedia, PRESET_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Coupon, DeliveryRate, Order, Product, ProductImage, Store
 
@@ -38,8 +40,33 @@ def store_view(view):
 
 
 # ---------------------------------------------------------------- public site
+FAQ = [
+    ("هل أحتاج إلى خبرة في البرمجة؟", "لا. تنشئ حسابك وتضيف منتجاتك بالصور والمقاسات، ويصبح متجرك جاهزاً برابط تشاركه مع زبائنك."),
+    ("كيف يدفع الزبون؟", "الدفع عند الاستلام، وتؤكد الطلب بالهاتف قبل الشحن."),
+    ("كيف أدفع اشتراك الباقة؟", "الدفع يدوي عبر CCP أو بريدي موب، وبعد التحويل نفعّل باقتك من لوحة الإدارة."),
+    ("هل توجد باقة مجانية؟", "نعم، الباقة المجانية تسمح بـ 5 منتجات وصورة واحدة لكل منتج، وتجرّبها قبل أن تدفع."),
+    ("هل أستطيع تغيير لون متجري؟", "نعم، من إعدادات المتجر. عدد الألوان المتاحة يزيد مع الباقة."),
+]
+
+
 def home(request):
-    return render(request, "landing.html", {"plans": PLANS})
+    base = abs_url(request, "")
+    seo = {
+        "title": "Vance | أنشئ متجرك الإلكتروني في الجزائر بسهولة",
+        "description": "Vance منصة جزائرية لإنشاء متجر إلكتروني: أضف منتجاتك بالصور والألوان والمقاسات، استقبل الطلبات بالدفع عند الاستلام وتابع مبيعاتك. ابدأ مجاناً.",
+        "ld": ld(
+            {"@type": "Organization", "name": "Vance", "url": base + "/", "logo": abs_url(request, static("icon-512.png"))},
+            {"@type": "WebSite", "name": "Vance", "url": base + "/", "inLanguage": "ar"},
+            {"@type": "SoftwareApplication", "name": "Vance", "applicationCategory": "BusinessApplication",
+             "operatingSystem": "Web", "inLanguage": "ar", "url": base + "/",
+             "description": "منصة لإنشاء متجر إلكتروني وإدارة الطلبات للتاجر الجزائري.",
+             "offers": [{"@type": "Offer", "name": f"الباقة {p['name']}", "price": str(p["dzd"]), "priceCurrency": "DZD"}
+                        for p in PLANS.values()]},
+            {"@type": "FAQPage", "mainEntity": [
+                {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]},
+        ),
+    }
+    return render(request, "landing.html", {"plans": PLANS, "faq": FAQ, "seo": seo})
 
 
 def signup(request):
@@ -367,8 +394,22 @@ def storefront(request, slug):
         current = next((c for c in cats if c.pk == int(cid)), None)
         if current:
             items = items.filter(category=current)
+    items = items.prefetch_related(_light_images())
+    listing = list(items)
+    url = abs_url(request, reverse("storefront", args=[store.slug]))
+    image = (abs_url(request, reverse("store_cover", args=[store.slug])) if store.has_cover
+             else abs_url(request, reverse("store_logo", args=[store.slug])) if store.has_logo else "")
+    seo = {
+        "title": f"{store.name} | متجر إلكتروني في الجزائر",
+        "description": f"تسوّق من {store.name}: {'، '.join(p.name for p in listing[:3])}. اطلب أونلاين والدفع عند الاستلام." if listing
+                       else f"متجر {store.name} على Vance.",
+        "robots": None if listing else "noindex,follow",
+        "image": image,
+        "ld": ld({"@type": "OnlineStore", "name": store.name, "url": url, **({"logo": abs_url(request, reverse("store_logo", args=[store.slug]))} if store.has_logo else {}),
+                  **({"telephone": "+213" + store.phone[1:]} if store.phone else {}), "inLanguage": "ar", "areaServed": "DZ"}),
+    }
     return render(request, "shop_store.html", {
-        "store": store, "items": items.prefetch_related(_light_images()), "cats": cats, "current": current})
+        "store": store, "items": listing, "cats": cats, "current": current, "seo": seo})
 
 
 def coupon_check(request, slug):
@@ -390,9 +431,31 @@ def coupon_check(request, slug):
     return JsonResponse({"ok": True, "discount": c.discount_for(product.price * qty), "msg": f"تم تطبيق تخفيض {c.label}"})
 
 
-def _product_ctx(store, product, form):
+def _product_seo(request, store, product):
+    first = next(iter(product.images.all()), None)
+    img = abs_url(request, reverse("product_image", args=[first.pk])) if first else ""
+    url = abs_url(request, reverse("storefront_product", args=[store.slug, product.pk]))
+    offer = {"@type": "Offer", "url": url, "priceCurrency": "DZD", "price": str(product.price),
+             "availability": "https://schema.org/OutOfStock" if product.sold_out else "https://schema.org/InStock",
+             "seller": {"@type": "Organization", "name": store.name}}
+    prod = {"@type": "Product", "name": product.name, "url": url, "offers": offer}
+    if product.description:
+        prod["description"] = clip(product.description, 300)
+    if img:
+        prod["image"] = [img]
+    crumbs = {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": 1, "name": store.name, "item": abs_url(request, reverse("storefront", args=[store.slug]))},
+        {"@type": "ListItem", "position": 2, "name": product.name, "item": url}]}
     return {
-        "store": store, "product": product, "form": form,
+        "title": f"{product.name} | {store.name}",
+        "description": clip(product.description) or f"اطلب {product.name} من {store.name} بسعر {product.price} دج. الدفع عند الاستلام.",
+        "image": img, "og_type": "product", "ld": ld(prod, crumbs),
+    }
+
+
+def _product_ctx(store, product, form, request=None):
+    return {
+        "store": store, "product": product, "form": form, "seo": _product_seo(request, store, product) if request else {},
         "delivery_json": {
             "rates": {k: list(v) for k, v in store.delivery_table().items()},
             "free_over": store.free_delivery_over, "price": product.price,
@@ -441,7 +504,7 @@ def storefront_product(request, slug, pk):
                 if locked.stock is not None:
                     if d["quantity"] > locked.stock:
                         form.add_error("quantity", "نفد المخزون." if locked.stock <= 0 else f"المتوفر فقط {locked.stock} قطعة.")
-                        return render(request, "shop_product.html", _product_ctx(store, product, form))
+                        return render(request, "shop_product.html", _product_ctx(store, product, form, request))
                     locked.stock -= d["quantity"]
                     locked.save(update_fields=["stock"])
                 discount, code = 0, ""
@@ -449,7 +512,7 @@ def storefront_product(request, slug, pk):
                     c = Coupon.objects.select_for_update().get(store=store, code=d["coupon"].strip().upper())
                     if not c.available:
                         form.add_error("coupon", "كود التخفيض غير صالح.")
-                        return render(request, "shop_product.html", _product_ctx(store, product, form))
+                        return render(request, "shop_product.html", _product_ctx(store, product, form, request))
                     discount, code = c.discount_for(product.price * d["quantity"]), c.code
                     c.uses += 1
                     c.save(update_fields=["uses"])
@@ -462,7 +525,7 @@ def storefront_product(request, slug, pk):
                 delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], product.price * d["quantity"] - discount),
                 )
             return redirect("storefront_thanks", slug=store.slug)
-    return render(request, "shop_product.html", _product_ctx(store, product, form))
+    return render(request, "shop_product.html", _product_ctx(store, product, form, request))
 
 
 def storefront_thanks(request, slug):

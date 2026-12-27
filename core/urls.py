@@ -1,11 +1,13 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path
 
-from . import views
+from . import seo, views
 from .forms import LoginForm
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("robots.txt", seo.robots_txt, name="robots"),
+    path("sitemap.xml", seo.sitemap_xml, name="sitemap"),
     path("signup/", views.signup, name="signup"),
     path("login/", auth_views.LoginView.as_view(template_name="auth_login.html", authentication_form=LoginForm,
                                                  redirect_authenticated_user=True), name="login"),

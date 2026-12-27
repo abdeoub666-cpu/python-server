@@ -27,6 +27,8 @@ if render_host:
 for host in ALLOWED_HOSTS:
     if host not in ("localhost", "127.0.0.1") and f"https://{host}" not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(f"https://{host}")
+SITE_URL = os.environ.get("SITE_URL", "").strip() or (f"https://{render_host}" if render_host else "")
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
 if DEBUG:
     ALLOWED_HOSTS += ["localhost", "127.0.0.1", "testserver"]
 
@@ -42,6 +44,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -49,7 +52,9 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.seo.SeoHeadersMiddleware",
 ]
+WHITENOISE_MAX_AGE = 60 * 60 * 6
 
 ROOT_URLCONF = "config.urls"
 
@@ -63,6 +68,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "core.seo.seo_context",
             ],
         },
     },

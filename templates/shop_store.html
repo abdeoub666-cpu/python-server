@@ -1,7 +1,6 @@
 {% extends "shop_base.html" %}
-{% block title %}{{ store.name }}{% endblock %}
 {% block content %}
-{% if store.has_cover %}<img class="cover" src="{% url 'store_cover' store.slug %}?v={{ store.media_v }}" alt="">{% endif %}
+{% if store.has_cover %}<img class="cover" src="{% url 'store_cover' store.slug %}?v={{ store.media_v }}" alt="غلاف متجر {{ store.name }}" fetchpriority="high" decoding="async">{% endif %}
 <h1 style="font-size:30px;font-weight:800">{{ store.name }}</h1>
 {% if cats %}
 <nav class="cat-bar" aria-label="الفئات">
