@@ -1,0 +1,26 @@
+{% extends "dash_base.html" %}
+{% block title %}التوصيل | Vance{% endblock %}
+{% block content %}
+<div class="page-head"><h1>أسعار التوصيل</h1></div>
+<form method="post" novalidate>{% csrf_token %}
+<div class="panel" style="max-width:720px">
+<h2>السعر الافتراضي</h2>
+<p style="margin-bottom:16px">هذا السعر يُطبَّق على كل الولايات، إلا الولايات التي تكتب لها سعراً خاصاً في الجدول تحت. اتركه 0 إذا كان التوصيل مجانياً.</p>
+<div class="field"><label for="dh">التوصيل للمنزل (دج)</label><input type="text" id="dh" name="delivery_home" inputmode="numeric" value="{{ store.delivery_home }}"></div>
+<div class="field"><label for="do">التوصيل لمكتب التوصيل (دج)</label><input type="text" id="do" name="delivery_office" inputmode="numeric" value="{{ store.delivery_office }}"></div>
+<div class="field"><label for="fo">توصيل مجاني إذا تجاوزت الطلبية (دج) - اختياري</label><input type="text" id="fo" name="free_delivery_over" inputmode="numeric" value="{{ store.free_delivery_over|default_if_none:'' }}" placeholder="مثلاً 5000"><small>اتركه فارغاً إذا لا تريد توصيلاً مجانياً.</small></div>
+</div>
+<div class="panel" style="max-width:720px">
+<h2>سعر خاص لكل ولاية (اختياري)</h2>
+<p style="margin-bottom:16px">اكتب سعراً فقط للولايات المختلفة عن السعر الافتراضي. الخانة الفارغة = السعر الافتراضي.</p>
+<div class="dlv-scroll"><table class="dlv-table">
+<thead><tr><th>الولاية</th><th>للمنزل</th><th>للمكتب</th></tr></thead>
+<tbody>{% for r in rows %}
+<tr><td>{{ r.name }}</td>
+<td><input type="text" name="home_{{ r.code }}" inputmode="numeric" value="{{ r.rate.home_price|default_if_none:'' }}" placeholder="{{ store.delivery_home }}"></td>
+<td><input type="text" name="office_{{ r.code }}" inputmode="numeric" value="{{ r.rate.office_price|default_if_none:'' }}" placeholder="{{ store.delivery_office }}"></td></tr>
+{% endfor %}</tbody></table></div>
+<button class="btn" type="submit" style="margin-top:16px">حفظ</button>
+</div>
+</form>
+{% endblock %}

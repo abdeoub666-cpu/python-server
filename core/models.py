@@ -76,10 +76,30 @@ class Store(models.Model):
     plan = models.CharField(max_length=20, choices=[(k, v["name"]) for k, v in PLANS.items()], default=PLAN_FREE)
     plan_expires_at = models.DateTimeField(null=True, blank=True)
     weekly_used = models.BooleanField("استعمل الباقة الأسبوعية", default=False)
+    delivery_home = models.PositiveIntegerField("سعر التوصيل للمنزل (افتراضي)", default=0)
+    delivery_office = models.PositiveIntegerField("سعر التوصيل لمكتب التوصيل (افتراضي)", default=0)
+    free_delivery_over = models.PositiveIntegerField("توصيل مجاني فوق مبلغ", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return self.name
+
+    def delivery_table(self):
+        """{wilaya: (home, office)} with the store defaults filled in."""
+        rates = {r.wilaya: r for r in self.delivery_rates.all()}
+        out = {}
+        for key, _ in WILAYA_CHOICES:
+            r = rates.get(key)
+            home = r.home_price if r and r.home_price is not None else self.delivery_home
+            office = r.office_price if r and r.office_price is not None else self.delivery_office
+            out[key] = (home, office)
+        return out
+
+    def delivery_price(self, wilaya, kind, subtotal):
+        if self.free_delivery_over and subtotal >= self.free_delivery_over:
+            return 0
+        home, office = self.delivery_table().get(wilaya, (self.delivery_home, self.delivery_office))
+        return office if kind == "office" else home
 
     @property
     def effective_plan(self):
@@ -241,6 +261,8 @@ class Order(models.Model):
     commune = models.CharField(max_length=60)
     address = models.CharField(max_length=200, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=NEW)
+    delivery_type = models.CharField(max_length=6, default="home")
+    delivery_price = models.PositiveIntegerField(default=0)
 
     # one-click flow: new -> confirming -> shipping -> delivered
     FLOW = {NEW: (CONFIRMING, "قيد التأكيد"), CONFIRMING: (SHIPPING, "قيد التوصيل"), SHIPPING: (DELIVERED, "تم التسليم")}
@@ -254,8 +276,27 @@ class Order(models.Model):
         ordering = ["-created_at", "-id"]
 
     @property
-    def total(self):
+    def subtotal(self):
         return self.unit_price * self.quantity
+
+    @property
+    def total(self):
+        return self.subtotal + self.delivery_price
+
+    @property
+    def delivery_label(self):
+        return "لمكتب التوصيل" if self.delivery_type == "office" else "للمنزل"
+
+
+class DeliveryRate(models.Model):
+    """Per-wilaya delivery price. A blank price means: use the store default."""
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="delivery_rates")
+    wilaya = models.CharField(max_length=40)
+    home_price = models.PositiveIntegerField(null=True, blank=True)
+    office_price = models.PositiveIntegerField(null=True, blank=True)
+
+    class Meta:
+        unique_together = [("store", "wilaya")]
 
 
 class BlockedPhone(models.Model):

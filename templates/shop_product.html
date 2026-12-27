@@ -16,11 +16,38 @@
 <form method="post" class="panel" novalidate>{% csrf_token %}
 <h2>اطلب الآن، والدفع عند الاستلام</h2>
 {% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
+<div class="summary" id="summary" hidden>
+<div><span>سعر المنتج</span><b id="s-sub"></b></div>
+<div><span>التوصيل</span><b id="s-del"></b></div>
+<div class="sum-total"><span>المجموع</span><b id="s-total"></b></div>
+</div>
 <button class="btn btn-lg" type="submit" style="width:100%;background:{{ store.display_color }};color:{{ store.on_color }}">تأكيد الطلب</button>
 </form>
 </div>
 </div>
+{{ delivery_json|json_script:"delivery-data" }}
 <script>
+(function(){
+var D=JSON.parse(document.getElementById("delivery-data").textContent);
+var w=document.getElementById("id_wilaya"),q=document.getElementById("id_quantity");
+function kind(){var r=document.querySelector('input[name="delivery_type"]:checked');return r?r.value:"home";}
+function fmt(n){return n+" دج";}
+function upd(){
+var box=document.getElementById("summary");
+var qty=Math.max(1,Math.min(20,parseInt(q.value)||1)),sub=D.price*qty;
+box.hidden=false;
+document.getElementById("s-sub").textContent=fmt(sub);
+var del=document.getElementById("s-del"),tot=sub;
+if(!w.value){del.textContent="اختر الولاية";}
+else{
+var rate=D.rates[w.value]||[0,0],p=kind()==="office"?rate[1]:rate[0];
+if(D.free_over&&sub>=D.free_over)p=0;
+del.textContent=p?fmt(p):"مجاني";tot=sub+p;}
+document.getElementById("s-total").textContent=fmt(tot);}
+[w,q].forEach(function(e){e.addEventListener("input",upd);e.addEventListener("change",upd);});
+document.querySelectorAll('input[name="delivery_type"]').forEach(function(e){e.addEventListener("change",upd);});
+upd();
+})();
 document.querySelectorAll(".gthumb").forEach(function(b){b.addEventListener("click",function(){document.getElementById("main-img").src=b.dataset.src;});});
 </script>
 {% endblock %}

@@ -18,7 +18,7 @@ def make_store(email="a@test.com", slug="shop-a", password="Str0ng-pass-123"):
 
 ORDER_DATA = {
     "customer_name": "أمين", "phone": "0551234567", "wilaya": "19 - سطيف",
-    "commune": "سطيف", "address": "", "quantity": 1,
+    "commune": "سطيف", "address": "", "quantity": 1, "delivery_type": "home",
 }
 
 
@@ -441,7 +441,7 @@ class AdminManualPlanTests(TestCase):
         self.client.login(username="admin", password="Adm1n-pass-123")
         r = self.client.post(reverse("admin:core_store_change", args=[store.pk]), {
             "owner": store.owner_id, "name": store.name, "slug": store.slug, "color": store.color,
-            "plan": PLAN_MONTHLY, "plan_expires_at_0": "", "plan_expires_at_1": "", "weekly_used": ""})
+            "plan": PLAN_MONTHLY, "plan_expires_at_0": "", "plan_expires_at_1": "", "weekly_used": "", "delivery_home": 0, "delivery_office": 0})
         store.refresh_from_db()
         self.assertEqual(store.plan, PLAN_MONTHLY, r.status_code)
         self.assertEqual(store.effective_plan, PLAN_MONTHLY)
@@ -565,3 +565,52 @@ class MorePlansTests(TestCase):
             self.assertIn(price, html)
         self.client.login(username="a@test.com", password="Str0ng-pass-123")
         self.assertContains(self.client.get(reverse("plan")), "الشهرية الأساسية")
+
+
+class DeliveryTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="dl")
+        self.p = Product.objects.create(store=self.store, name="حذاء", price=2000)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        self.client.post(reverse("delivery"), {
+            "delivery_home": "600", "delivery_office": "400", "free_delivery_over": "5000",
+            "home_19": "700", "office_19": ""})
+        self.client.logout()
+
+    def test_settings_saved_and_table(self):
+        self.store.refresh_from_db()
+        t = self.store.delivery_table()
+        self.assertEqual(t["19 - سطيف"], (700, 400))   # override home, default office
+        self.assertEqual(t["16 - الجزائر"], (600, 400))
+
+    def test_order_uses_wilaya_price_and_type(self):
+        self.client.post(self.url, ORDER_DATA)
+        self.assertEqual(Order.objects.get().delivery_price, 700)
+        Order.objects.all().delete()
+        self.client.post(self.url, {**ORDER_DATA, "delivery_type": "office"})
+        o = Order.objects.get()
+        self.assertEqual((o.delivery_price, o.total), (400, 2400))
+
+    def test_free_over_threshold_ignores_client(self):
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 3, "delivery_price": "1"})  # 6000 >= 5000
+        o = Order.objects.get()
+        self.assertEqual((o.delivery_price, o.total), (0, 6000))
+
+    def test_bad_delivery_type_rejected(self):
+        r = self.client.post(self.url, {**ORDER_DATA, "delivery_type": "drone"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(Order.objects.count(), 0)
+
+    def test_invalid_price_rejected_and_login_required(self):
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        self.client.post(reverse("delivery"), {"delivery_home": "abc"})
+        self.store.refresh_from_db()
+        self.assertEqual(self.store.delivery_home, 600)
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("delivery")).status_code, 302)
+
+    def test_other_store_untouched(self):
+        other, _ = make_store(email="b@test.com", slug="dl2")
+        self.assertEqual(other.delivery_home, 0)
+        self.assertEqual(other.delivery_table()["19 - سطيف"], (0, 0))

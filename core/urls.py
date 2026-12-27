@@ -19,6 +19,7 @@ urlpatterns = [
     path("dashboard/products/new/", views.product_new, name="product_new"),
     path("dashboard/products/<int:pk>/edit/", views.product_edit, name="product_edit"),
     path("dashboard/products/<int:pk>/delete/", views.product_delete, name="product_delete"),
+    path("dashboard/delivery/", views.delivery, name="delivery"),
     path("dashboard/settings/", views.store_settings, name="store_settings"),
     path("dashboard/plan/", views.plan_page, name="plan"),
     path("dashboard/categories/", views.categories, name="categories"),

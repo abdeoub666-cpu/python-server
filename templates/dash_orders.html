@@ -20,7 +20,7 @@
 <td dir="ltr" style="text-align:right">{{ o.phone }}</td>
 <td>{{ o.wilaya }}<br><small>{{ o.commune }}</small></td>
 <td>{{ o.product_name }}{% if o.size %} ({{ o.size }}){% endif %}{% if o.color %} - {{ o.color }}{% endif %} × {{ o.quantity }}</td>
-<td>{{ o.total }} دج</td>
+<td><b>{{ o.total }} دج</b>{% if o.delivery_price %}<br><small>منها توصيل {{ o.delivery_price }} ({{ o.delivery_label }})</small>{% else %}<br><small>توصيل مجاني ({{ o.delivery_label }})</small>{% endif %}</td>
 <td>
 <span class="badge b-{{ o.status }}">{{ o.get_status_display }}</span>
 <div class="inline" style="margin-top:8px">

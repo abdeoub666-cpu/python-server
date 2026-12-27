@@ -15,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import BlockedPhoneForm, CategoryForm, OrderForm, ProductForm, SignupForm, StoreSettingsForm
-from .models import PLANS, PRESET_COLORS, BlockedPhone, Category, Order, Product, ProductImage, Store
+from .models import PLANS, PRESET_COLORS, WILAYA_CHOICES, BlockedPhone, Category, DeliveryRate, Order, Product, ProductImage, Store
 
 User = get_user_model()
 
@@ -122,11 +122,11 @@ def orders_export(request):
     response["Content-Disposition"] = f'attachment; filename="orders-{store.slug}.csv"'
     response.write("﻿")  # lets Excel read Arabic correctly
     writer = csv.writer(response)
-    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "اللون", "الكمية", "الإجمالي", "الحالة"])
+    writer.writerow(["التاريخ", "الاسم", "الهاتف", "الولاية", "البلدية", "العنوان", "المنتج", "المقاس", "اللون", "الكمية", "نوع التوصيل", "سعر التوصيل", "الإجمالي", "الحالة"])
     for o in store.orders.all():
         writer.writerow([
             timezone.localtime(o.created_at).strftime("%Y-%m-%d %H:%M"), _csv_safe(o.customer_name), o.phone,
-            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), _csv_safe(o.color), o.quantity, o.total,
+            o.wilaya, _csv_safe(o.commune), _csv_safe(o.address), _csv_safe(o.product_name), _csv_safe(o.size), _csv_safe(o.color), o.quantity, o.delivery_label, o.delivery_price, o.total,
             o.get_status_display(),
         ])
     return response
@@ -184,6 +184,47 @@ def product_delete(request, pk):
     get_object_or_404(Product, pk=pk, store=request.store).delete()
     messages.success(request, "تم حذف المنتج.")
     return redirect("products")
+
+
+def _price_or_none(raw):
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or len(raw) > 6:
+        raise ValueError
+    return int(raw)
+
+
+@store_view
+def delivery(request):
+    store = request.store
+    if request.method == "POST":
+        try:
+            home = _price_or_none(request.POST.get("delivery_home")) or 0
+            office = _price_or_none(request.POST.get("delivery_office")) or 0
+            free_over = _price_or_none(request.POST.get("free_delivery_over"))
+            rows = {}
+            for key, _ in WILAYA_CHOICES:
+                code = key[:2]
+                rows[key] = (_price_or_none(request.POST.get(f"home_{code}")),
+                             _price_or_none(request.POST.get(f"office_{code}")))
+        except ValueError:
+            messages.error(request, "اكتب الأسعار أرقاماً صحيحة فقط (بدون فواصل أو رموز).")
+        else:
+            with transaction.atomic():
+                store.delivery_home, store.delivery_office, store.free_delivery_over = home, office, free_over
+                store.save(update_fields=["delivery_home", "delivery_office", "free_delivery_over"])
+                for key, (h, o) in rows.items():
+                    if h is None and o is None:
+                        DeliveryRate.objects.filter(store=store, wilaya=key).delete()
+                    else:
+                        DeliveryRate.objects.update_or_create(
+                            store=store, wilaya=key, defaults={"home_price": h, "office_price": o})
+            messages.success(request, "تم حفظ أسعار التوصيل.")
+            return redirect("delivery")
+    rates = {r.wilaya: r for r in store.delivery_rates.all()}
+    rows = [{"code": k[:2], "name": k, "rate": rates.get(k)} for k, _ in WILAYA_CHOICES]
+    return render(request, "dash_delivery.html", {"store": store, "rows": rows})
 
 
 @store_view
@@ -287,9 +328,17 @@ def storefront_product(request, slug, pk):
                 store=store, product=product, product_name=product.name, unit_price=product.price,
                 quantity=d["quantity"], size=d.get("size", ""), color=d.get("color", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
+                delivery_type=d["delivery_type"],
+                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], product.price * d["quantity"]),
             )
             return redirect("storefront_thanks", slug=store.slug)
-    return render(request, "shop_product.html", {"store": store, "product": product, "form": form})
+    return render(request, "shop_product.html", {
+        "store": store, "product": product, "form": form,
+        "delivery_json": {
+            "rates": {k: list(v) for k, v in store.delivery_table().items()},
+            "free_over": store.free_delivery_over, "price": product.price,
+        },
+    })
 
 
 def storefront_thanks(request, slug):

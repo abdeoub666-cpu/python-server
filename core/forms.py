@@ -260,6 +260,9 @@ class OrderForm(forms.Form):
     commune = forms.CharField(label="البلدية", max_length=60)
     address = forms.CharField(label="العنوان (اختياري)", max_length=200, required=False)
     quantity = forms.IntegerField(label="الكمية", min_value=1, max_value=20, initial=1)
+    delivery_type = forms.ChoiceField(
+        label="التوصيل", choices=[("home", "للمنزل"), ("office", "لمكتب التوصيل")],
+        widget=forms.RadioSelect, initial="home")
 
     def __init__(self, *args, sizes=None, colors=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -270,7 +273,7 @@ class OrderForm(forms.Form):
         if colors:
             self.fields["color"] = forms.ChoiceField(
                 label="اللون", choices=[(x, x) for x in colors], widget=SwatchRadio)
-        order = ["customer_name", "phone", "wilaya", "commune", "address", "color", "size", "quantity"]
+        order = ["customer_name", "phone", "wilaya", "commune", "address", "color", "size", "quantity", "delivery_type"]
         self.order_fields([f for f in order if f in self.fields])
 
     def clean_phone(self):

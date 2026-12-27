@@ -299,3 +299,12 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
 .shot-bar span{margin-inline-start:auto;font-size:13px;font-weight:700;color:var(--muted)}
 .shot img{display:block;width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){.shot{animation:none}}
+
+/* order summary + delivery table */
+.summary{background:var(--soft,#F1F5F9);border-radius:14px;padding:14px 16px;margin:4px 0 14px;display:flex;flex-direction:column;gap:8px}
+.summary div{display:flex;justify-content:space-between}
+.summary .sum-total{border-top:1px dashed #CBD5E1;padding-top:8px;font-size:18px;font-weight:800}
+.dlv-table{width:100%;border-collapse:collapse}
+.dlv-table th,.dlv-table td{padding:6px 8px;text-align:right;border-bottom:1px solid #E2E8F0}
+.dlv-table input[type=text]{width:110px;min-height:40px;padding:6px 10px;border:1.5px solid #CBD5E1;border-radius:10px}
+.dlv-scroll{max-height:480px;overflow:auto}
