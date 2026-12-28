@@ -456,8 +456,28 @@ def _product_seo(request, store, product):
     }
 
 
+def _offer_cards(product):
+    """Selectable offer cards (like 'buy 1' / 'buy 2'): only when the merchant set quantity offers or free delivery by quantity."""
+    qtys = {o.min_qty for o in product.quantity_offers.all()}
+    if product.free_delivery_qty:
+        qtys.add(product.free_delivery_qty)
+    if not qtys:
+        return []
+    cards = []
+    for q in [1] + sorted(qtys):
+        unit = product.unit_price_for(q)
+        cards.append({"qty": q, "total": unit * q, "old": product.price * q if unit < product.price else None,
+                      "free_delivery": product.free_delivery_for(q), "unit": unit,
+                      "title": "اشترِ قطعة واحدة" if q == 1 else "اشترِ قطعتين" if q == 2 else f"اشترِ {q} قطع"})
+    best = min(cards[1:], key=lambda c: c["unit"]) if len(cards) > 1 else None
+    if best and best["unit"] < product.price:
+        best["best"] = True
+    return cards
+
+
 def _product_ctx(store, product, form, request=None):
     return {
+        "offer_cards": _offer_cards(product),
         "store": store, "product": product, "form": form, "seo": _product_seo(request, store, product) if request else {},
         "delivery_json": {
             "rates": {k: list(v) for k, v in store.delivery_table().items()},
