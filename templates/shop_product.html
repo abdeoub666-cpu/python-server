@@ -9,6 +9,7 @@
 {% endwith %}
 <h1 style="font-size:28px;font-weight:800;margin-top:16px">{{ product.name }}</h1>
 <b style="font-size:24px;color:{{ store.display_color }}">{{ product.price }} دج</b>{% if product.discount_percent %} <s class="oldp">{{ product.old_price }} دج</s> <span class="disc disc-inline">-{{ product.discount_percent }}%</span>{% endif %}
+{% with offers=product.quantity_offers.all %}{% if offers %}<div class="qty-offers"><b>وفّر أكثر عند شراء كمية أكبر</b>{% for o in offers %}<div><span>{{ o.min_qty }} قطع فأكثر</span><b>{{ o.unit_price }} دج للقطعة</b></div>{% endfor %}</div>{% endif %}{% endwith %}
 {% if product.description %}<p style="margin-top:12px;color:var(--ink2);white-space:pre-line">{{ product.description }}</p>{% endif %}
 </div>
 <div>
@@ -39,11 +40,12 @@ var D=JSON.parse(document.getElementById("delivery-data").textContent);
 var disc=0,cbox=document.getElementById("id_coupon"),ct=null;
 var w=document.getElementById("id_wilaya"),q=document.getElementById("id_quantity");
 if(!w||!q)return;
+function unit(n){var u=D.price;D.tiers.forEach(function(t){if(n>=t[0])u=t[1];});return u;}
 function kind(){var r=document.querySelector('input[name="delivery_type"]:checked');return r?r.value:"home";}
 function fmt(n){return n+" دج";}
 function upd(){
 var box=document.getElementById("summary");
-var qty=Math.max(1,Math.min(20,parseInt(q.value)||1)),sub0=D.price*qty,sub=Math.max(0,sub0-disc);
+var qty=Math.max(1,Math.min(20,parseInt(q.value)||1)),sub0=unit(qty)*qty,sub=Math.max(0,sub0-disc);
 document.getElementById("s-disc-row").hidden=!disc;document.getElementById("s-disc").textContent="-"+fmt(disc);
 box.hidden=false;
 document.getElementById("s-sub").textContent=fmt(sub0);

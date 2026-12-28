@@ -214,6 +214,7 @@ def product_new(request):
             product.store = store
             product.save()
             form.save_images(product)
+            form.save_offers(product)
         messages.success(request, "تمت إضافة المنتج.")
         return redirect("products")
     return render(request, "dash_product_form.html", {"store": store, "form": form, "title": "منتج جديد",
@@ -428,7 +429,7 @@ def coupon_check(request, slug):
     c = Coupon.objects.filter(store=store, code=code).first() if code else None
     if not product or not c or not c.available:
         return JsonResponse({"ok": False, "msg": "الكود غير صالح."})
-    return JsonResponse({"ok": True, "discount": c.discount_for(product.price * qty), "msg": f"تم تطبيق تخفيض {c.label}"})
+    return JsonResponse({"ok": True, "discount": c.discount_for(product.unit_price_for(qty) * qty), "msg": f"تم تطبيق تخفيض {c.label}"})
 
 
 def _product_seo(request, store, product):
@@ -459,6 +460,7 @@ def _product_ctx(store, product, form, request=None):
         "delivery_json": {
             "rates": {k: list(v) for k, v in store.delivery_table().items()},
             "free_over": store.free_delivery_over, "price": product.price,
+            "tiers": [[o.min_qty, o.unit_price] for o in product.quantity_offers.all()],
             "pid": product.pk, "coupon_url": reverse("coupon_check", args=[store.slug]),
         },
     }
@@ -507,22 +509,23 @@ def storefront_product(request, slug, pk):
                         return render(request, "shop_product.html", _product_ctx(store, product, form, request))
                     locked.stock -= d["quantity"]
                     locked.save(update_fields=["stock"])
+                unit = product.unit_price_for(d["quantity"])
                 discount, code = 0, ""
                 if d.get("coupon"):
                     c = Coupon.objects.select_for_update().get(store=store, code=d["coupon"].strip().upper())
                     if not c.available:
                         form.add_error("coupon", "كود التخفيض غير صالح.")
                         return render(request, "shop_product.html", _product_ctx(store, product, form, request))
-                    discount, code = c.discount_for(product.price * d["quantity"]), c.code
+                    discount, code = c.discount_for(unit * d["quantity"]), c.code
                     c.uses += 1
                     c.save(update_fields=["uses"])
                 Order.objects.create(
                 coupon_code=code, discount=discount,
-                store=store, product=product, product_name=product.name, unit_price=product.price,
+                store=store, product=product, product_name=product.name, unit_price=unit,
                 quantity=d["quantity"], size=d.get("size", ""), color=d.get("color", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
                 delivery_type=d["delivery_type"],
-                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], product.price * d["quantity"] - discount),
+                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], unit * d["quantity"] - discount),
                 )
             return redirect("storefront_thanks", slug=store.slug)
     return render(request, "shop_product.html", _product_ctx(store, product, form, request))

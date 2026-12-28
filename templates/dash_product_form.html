@@ -11,6 +11,16 @@
 {% include "_field.html" with field=form.price %}
 {% include "_field.html" with field=form.old_price %}
 {% include "_field.html" with field=form.stock %}
+<div class="field offers-box">
+<label>عروض الكمية (اختياري)</label>
+<small>سعر أقل للقطعة إذا اشترى الزبون كمية أكبر. مثال: عند شراء 2 قطع فأكثر يصبح سعر القطعة 2300 دج.</small>
+{% for i in "123" %}<div class="offer-row">
+<span>عند شراء</span><input type="number" min="2" max="20" inputmode="numeric" name="offer{{ i }}_qty" value="{% if i == '1' %}{{ form.offer1_qty.value|default_if_none:'' }}{% elif i == '2' %}{{ form.offer2_qty.value|default_if_none:'' }}{% else %}{{ form.offer3_qty.value|default_if_none:'' }}{% endif %}" placeholder="2">
+<span>قطع فأكثر: سعر القطعة</span><input type="number" min="1" inputmode="numeric" name="offer{{ i }}_price" value="{% if i == '1' %}{{ form.offer1_price.value|default_if_none:'' }}{% elif i == '2' %}{{ form.offer2_price.value|default_if_none:'' }}{% else %}{{ form.offer3_price.value|default_if_none:'' }}{% endif %}" placeholder="دج"><span>دج</span>
+</div>{% endfor %}
+{% for e in form.offer1_qty.errors %}<p class="err">{{ e }}</p>{% endfor %}{% for e in form.offer2_qty.errors %}<p class="err">{{ e }}</p>{% endfor %}{% for e in form.offer3_qty.errors %}<p class="err">{{ e }}</p>{% endfor %}
+{% for e in form.offer1_price.errors %}<p class="err">{{ e }}</p>{% endfor %}{% for e in form.offer2_price.errors %}<p class="err">{{ e }}</p>{% endfor %}{% for e in form.offer3_price.errors %}<p class="err">{{ e }}</p>{% endfor %}
+</div>
 
 <div class="field">
 <label>صور المنتج</label>

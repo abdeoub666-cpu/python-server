@@ -229,6 +229,14 @@ class Product(models.Model):
     def __str__(self):
         return self.name
 
+    def unit_price_for(self, qty):
+        """Price of ONE piece when buying `qty` pieces (optional quantity offers)."""
+        price = self.price
+        for o in sorted(self.quantity_offers.all(), key=lambda o: o.min_qty):
+            if qty >= o.min_qty:
+                price = o.unit_price
+        return price
+
     @property
     def sold_out(self):
         return self.stock is not None and self.stock <= 0
@@ -362,6 +370,17 @@ class BlockedPhone(models.Model):
     class Meta:
         unique_together = [("store", "phone")]
         ordering = ["-created_at"]
+
+
+class QuantityOffer(models.Model):
+    """Optional offer: from `min_qty` pieces the price of each piece drops to `unit_price`."""
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="quantity_offers")
+    min_qty = models.PositiveSmallIntegerField()
+    unit_price = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["min_qty"]
+        unique_together = [("product", "min_qty")]
 
 
 class ProductImage(models.Model):

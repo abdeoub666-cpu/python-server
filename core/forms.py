@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 
 from .images import ImageError, process_image
 from .models import (HEX_RE, PRODUCT_COLORS, WILAYA_CHOICES, BlockedPhone, Category, Product, ProductImage,
-                     Store, StoreMedia, Coupon)
+                     Store, StoreMedia, Coupon, QuantityOffer)
 
 User = get_user_model()
 PHONE_RE = re.compile(r"^0[567]\d{8}$")
@@ -190,6 +190,13 @@ class ProductForm(forms.ModelForm):
         label="ألوان أخرى", required=False, max_length=200,
         help_text="افصل بينها بفاصلة، مثل: فستقي, نبيتي")
 
+    offer1_qty = forms.IntegerField(required=False, min_value=2, max_value=20)
+    offer1_price = forms.IntegerField(required=False, min_value=1, max_value=10000000)
+    offer2_qty = forms.IntegerField(required=False, min_value=2, max_value=20)
+    offer2_price = forms.IntegerField(required=False, min_value=1, max_value=10000000)
+    offer3_qty = forms.IntegerField(required=False, min_value=2, max_value=20)
+    offer3_price = forms.IntegerField(required=False, min_value=1, max_value=10000000)
+
     class Meta:
         model = Product
         fields = ["name", "category", "description", "price", "old_price", "stock", "active"]
@@ -206,6 +213,8 @@ class ProductForm(forms.ModelForm):
         self.processed_images = []
         self.removed_ids = []
         if self.instance.pk:
+            for i, o in enumerate(self.instance.quantity_offers.all()[:3], 1):
+                self.initial[f"offer{i}_qty"], self.initial[f"offer{i}_price"] = o.min_qty, o.unit_price
             current = [x for x in self.instance.size_list]
             self.initial["sizes_preset"] = [x for x in current if x in PRESET_SIZES]
             self.initial["sizes_extra"] = ", ".join(x for x in current if x not in PRESET_SIZES)
@@ -260,6 +269,26 @@ class ProductForm(forms.ModelForm):
         if old and price and old <= price:
             self.add_error("old_price", "السعر قبل التخفيض يجب أن يكون أكبر من السعر الحالي.")
         data["sizes_final"] = sizes
+        offers = []
+        for i in (1, 2, 3):
+            q, pr = data.get(f"offer{i}_qty"), data.get(f"offer{i}_price")
+            if q is None and pr is None:
+                continue
+            if q is None or pr is None:
+                self.add_error(f"offer{i}_qty", "اكتب الكمية والسعر معاً، أو اتركهما فارغين.")
+                continue
+            if price and pr >= price:
+                self.add_error(f"offer{i}_price", "سعر العرض يجب أن يكون أقل من السعر الأصلي للقطعة.")
+                continue
+            offers.append((q, pr))
+        offers.sort()
+        if len({q for q, _ in offers}) != len(offers):
+            self.add_error("offer1_qty", "لا تكرر نفس الكمية في عرضين.")
+        for (q1, p1), (q2, p2) in zip(offers, offers[1:]):
+            if p2 >= p1:
+                self.add_error("offer1_qty", "كلما زادت الكمية يجب أن ينخفض سعر القطعة.")
+                break
+        data["offers_final"] = offers
         return data
 
     def clean_images(self):
@@ -296,7 +325,13 @@ class ProductForm(forms.ModelForm):
         if commit:
             product.save()
             self.save_images(product)
+            self.save_offers(product)
         return product
+
+    def save_offers(self, product):
+        product.quantity_offers.all().delete()
+        for q, pr in self.cleaned_data.get("offers_final", []):
+            QuantityOffer.objects.create(product=product, min_qty=q, unit_price=pr)
 
     def save_images(self, product):
         if self.removed_ids:

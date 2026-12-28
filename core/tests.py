@@ -864,3 +864,55 @@ class GoogleVerifyFileTests(TestCase):
         r = self.client.get("/googleec2bfa3f0f2179d7.html")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.content.decode(), "google-site-verification: googleec2bfa3f0f2179d7.html")
+
+
+class QuantityOfferTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="qo")
+        self.p = Product.objects.create(store=self.store, name="قميص", price=2500)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+
+    def save_offers(self, **extra):
+        data = {"name": "قميص", "price": 2500, "active": "on", **extra}
+        return self.client.post(reverse("product_edit", args=[self.p.pk]), data)
+
+    def test_save_and_price_tiers(self):
+        r = self.save_offers(offer1_qty=2, offer1_price=2300, offer2_qty=3, offer2_price=2000)
+        self.assertRedirects(r, reverse("products"))
+        self.p.refresh_from_db()
+        self.assertEqual([self.p.unit_price_for(q) for q in (1, 2, 3, 5)], [2500, 2300, 2000, 2000])
+
+    def test_validation(self):
+        for bad in ({"offer1_qty": 2},                                   # price missing
+                    {"offer1_qty": 2, "offer1_price": 2600},             # not cheaper
+                    {"offer1_qty": 2, "offer1_price": 2000, "offer2_qty": 3, "offer2_price": 2100},  # not decreasing
+                    {"offer1_qty": 2, "offer1_price": 2000, "offer2_qty": 2, "offer2_price": 1900}):  # duplicate qty
+            self.assertEqual(self.save_offers(**bad).status_code, 200, bad)
+        self.assertEqual(self.p.quantity_offers.count(), 0)
+
+    def test_clearing_removes_offers_and_optional(self):
+        self.save_offers(offer1_qty=2, offer1_price=2300)
+        self.assertEqual(self.p.quantity_offers.count(), 1)
+        self.save_offers()
+        self.assertEqual(self.p.quantity_offers.count(), 0)
+
+    def test_order_uses_offer_price_server_side(self):
+        self.save_offers(offer1_qty=2, offer1_price=2300)
+        self.client.logout()
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 1})
+        self.assertEqual(Order.objects.get().unit_price, 2500)
+        Order.objects.all().delete()
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 2, "unit_price": "1"})
+        o = Order.objects.get()
+        self.assertEqual((o.unit_price, o.subtotal), (2300, 4600))
+
+    def test_page_shows_offers(self):
+        self.save_offers(offer1_qty=2, offer1_price=2300)
+        self.client.logout()
+        self.assertContains(self.client.get(self.url), "2300 دج للقطعة")
+
+    def test_no_offers_keeps_old_behaviour(self):
+        self.client.logout()
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 3})
+        self.assertEqual(Order.objects.get().subtotal, 7500)
