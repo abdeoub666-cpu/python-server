@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Prefetch, Sum
+from django.db.models import Count, Prefetch, Q, Sum
 from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -396,6 +396,8 @@ def storefront(request, slug):
         if current:
             items = items.filter(category=current)
     items = items.prefetch_related(_light_images())
+    if store.show_buyers:
+        items = items.annotate(buyers_n=Count("orders", filter=~Q(orders__status__in=[Order.CANCELLED, Order.RETURNED])))
     listing = list(items)
     url = abs_url(request, reverse("storefront", args=[store.slug]))
     image = (abs_url(request, reverse("store_cover", args=[store.slug])) if store.has_cover

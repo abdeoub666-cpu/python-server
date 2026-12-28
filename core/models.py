@@ -80,6 +80,7 @@ class Store(models.Model):
     delivery_office = models.PositiveIntegerField("سعر التوصيل لمكتب التوصيل (افتراضي)", default=0)
     free_delivery_over = models.PositiveIntegerField("توصيل مجاني فوق مبلغ", null=True, blank=True)
     phone = models.CharField("هاتف المتجر", max_length=10, blank=True)
+    show_buyers = models.BooleanField("إظهار عدد المشترين للزبائن", default=False)
     has_logo = models.BooleanField(default=False)
     has_cover = models.BooleanField(default=False)
     media_v = models.PositiveIntegerField(default=0)
@@ -237,6 +238,23 @@ class Product(models.Model):
             if qty >= o.min_qty:
                 price = o.unit_price
         return price
+
+    def buyers_count(self):
+        """Real number of customers who ordered this product (cancelled / returned orders are not counted)."""
+        if hasattr(self, "buyers_n"):
+            return self.buyers_n
+        return self.orders.exclude(status__in=[Order.CANCELLED, Order.RETURNED]).count()
+
+    @property
+    def buyers_text(self):
+        n = self.buyers_count()
+        if n <= 0:
+            return ""
+        if n == 1:
+            return "اشترى هذا المنتج شخص واحد"
+        if n == 2:
+            return "اشترى هذا المنتج شخصان"
+        return f"اشترى هذا المنتج {n} أشخاص" if n <= 10 else f"اشترى هذا المنتج {n} شخصاً"
 
     def free_delivery_for(self, qty):
         return bool(self.free_delivery_qty and qty >= self.free_delivery_qty)

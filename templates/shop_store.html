@@ -15,7 +15,7 @@
 <a class="pimg" href="{% url 'storefront_product' store.slug p.pk %}">{% if p.sold_out %}<span class="disc soldout">نفد المخزون</span>{% elif p.discount_percent %}<span class="disc">-{{ p.discount_percent }}%</span>{% endif %}{% with first=p.images.all.0 %}{% if first %}<img src="{% url 'product_image' first.pk %}" alt="{{ p.name }}" loading="lazy">{% elif p.image_url %}<img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">{% else %}<span>{{ p.name }}</span>{% endif %}{% endwith %}</a>
 <div class="pbody">
 <h2 style="font-size:18px;font-weight:700">{{ p.name }}</h2>
-<b class="price" style="color:{{ store.display_color }}">{{ p.price }} دج</b>{% if p.discount_percent %} <s class="oldp">{{ p.old_price }} دج</s>{% endif %}
+<b class="price" style="color:{{ store.display_color }}">{{ p.price }} دج</b>{% if p.discount_percent %} <s class="oldp">{{ p.old_price }} دج</s>{% endif %}{% if store.show_buyers and p.buyers_text %}<small class="buyers-s">{{ p.buyers_n }} اشتروه</small>{% endif %}
 {% if p.sold_out %}<span class="btn btn-line" style="opacity:.6;cursor:default">نفد المخزون</span>{% else %}<a class="btn" style="background:{{ store.display_color }};color:{{ store.on_color }}" href="{% url 'storefront_product' store.slug p.pk %}">اطلب الآن</a>{% endif %}
 </div>
 </article>

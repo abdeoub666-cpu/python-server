@@ -7,6 +7,8 @@
 <form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
 {% include "_field.html" with field=form.name %}
 {% include "_field.html" with field=form.phone %}
+{% include "_field.html" with field=form.show_buyers %}
+<p class="auth-foot" style="margin:-8px 0 16px;text-align:right">يظهر الرقم الحقيقي فقط (الطلبات الملغاة والمرتجعة لا تُحسب)، وليس رقماً مكتوباً يدوياً.</p>
 <div class="field"><label for="{{ form.logo.id_for_label }}">{{ form.logo.label }}</label>
 {% if store.has_logo %}<img class="logo-prev" src="{% url 'store_logo' store.slug %}?v={{ store.media_v }}" alt=""><label class="check-inline">{{ form.remove_logo }} {{ form.remove_logo.label }}</label>{% endif %}
 {{ form.logo }}<small>صورة مربعة تظهر بجانب اسم المتجر.</small>{% for e in form.logo.errors %}<p class="err">{{ e }}</p>{% endfor %}</div>

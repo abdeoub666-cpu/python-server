@@ -951,3 +951,42 @@ class FreeDeliveryQtyTests(TestCase):
 
     def test_page_mentions_offer(self):
         self.assertContains(self.client.get(self.url), "توصيل مجاني")
+
+
+class BuyersCountTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="byr")
+        self.p = Product.objects.create(store=self.store, name="حذاء", price=1000)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+        for i, st in enumerate(["new", "delivered", "cancelled", "returned", "shipping"]):
+            Order.objects.create(store=self.store, product=self.p, product_name="حذاء", unit_price=1000, quantity=1,
+                                 customer_name="x", phone=f"055123456{i}", wilaya="19 - سطيف", commune="c", status=st)
+
+    def test_hidden_by_default(self):
+        self.assertNotContains(self.client.get(self.url), "اشترى هذا المنتج")
+        self.assertNotContains(self.client.get(f"/s/{self.store.slug}/"), "اشتروه")
+
+    def test_real_count_when_enabled_excludes_cancelled_and_returned(self):
+        self.store.show_buyers = True
+        self.store.save()
+        self.assertContains(self.client.get(self.url), "اشترى هذا المنتج 3 أشخاص")
+        self.assertContains(self.client.get(f"/s/{self.store.slug}/"), "3 اشتروه")
+
+    def test_texts_and_zero(self):
+        self.store.show_buyers = True
+        self.store.save()
+        Order.objects.all().delete()
+        self.assertNotContains(self.client.get(self.url), "اشترى هذا المنتج")
+        self.assertEqual(self.p.buyers_text, "")
+        for n, txt in ((1, "شخص واحد"), (2, "شخصان"), (11, "11 شخصاً")):
+            Order.objects.all().delete()
+            for i in range(n):
+                Order.objects.create(store=self.store, product=self.p, product_name="x", unit_price=1, quantity=1,
+                                     customer_name="x", phone=f"05512345{i:02d}", wilaya="19 - سطيف", commune="c")
+            self.assertIn(txt, Product.objects.get(pk=self.p.pk).buyers_text)
+
+    def test_owner_toggles_in_settings(self):
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        self.client.post(reverse("store_settings"), {"name": "N", "color": self.store.color, "phone": "", "show_buyers": "on"})
+        self.store.refresh_from_db()
+        self.assertTrue(self.store.show_buyers)

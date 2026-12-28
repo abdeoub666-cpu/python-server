@@ -332,3 +332,5 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
 .qty-offers{margin-top:14px;border:1.5px dashed #93C5FD;background:#EFF6FF;border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
 .qty-offers div{display:flex;justify-content:space-between}
 .summary [hidden]{display:none!important}
+.buyers{margin-top:10px;color:#15803D;font-weight:700;background:#F0FDF4;border-radius:999px;padding:6px 14px;display:inline-block}
+.buyers-s{display:block;color:#15803D;font-weight:600;margin-top:2px}

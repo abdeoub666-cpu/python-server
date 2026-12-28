@@ -81,7 +81,7 @@ class StoreSettingsForm(forms.ModelForm):
 
     class Meta:
         model = Store
-        fields = ["name", "color", "phone"]
+        fields = ["name", "color", "phone", "show_buyers"]
 
     def clean_phone(self):
         raw = self.cleaned_data.get("phone") or ""
