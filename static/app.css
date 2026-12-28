@@ -356,3 +356,17 @@ body{font-family:'Rubik','Cairo',system-ui,sans-serif}
  .sticky-cta.hide{transform:translateY(110%)}
  body{padding-bottom:84px}
 }
+
+/* offer cards polish */
+.offer-cards{gap:14px}
+.offer-cards h3{font-size:17px;font-weight:800;margin:4px 0 2px;color:#0F172A}
+.oc{padding:16px 16px;gap:14px;line-height:1.35;border-radius:14px}
+.oc-title{gap:3px;align-items:flex-start;text-align:start}
+.oc-title strong{font-size:17px;font-weight:800;color:#0F172A}
+.oc-title em{font-style:normal;font-size:13px;color:#64748B;font-weight:500}
+.oc-title small{font-size:13px;font-weight:700;color:#15803D}
+.oc-price{align-items:flex-end;text-align:end;gap:1px;min-width:84px}
+.oc-price s{font-size:14px;color:#94A3B8;font-weight:500}
+.oc-price b{font-size:20px;font-weight:800;color:#0F172A;font-variant-numeric:tabular-nums}
+.oc-price b i{font-style:normal;font-size:13px;font-weight:700;color:#475569}
+.oc.on .oc-price b{color:var(--accent)}

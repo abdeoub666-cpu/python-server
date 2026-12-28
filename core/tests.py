@@ -913,8 +913,8 @@ class QuantityOfferTests(TestCase):
         r = self.client.get(self.url)
         self.assertContains(r, "اختر العرض")
         self.assertContains(r, "أفضل عرض")
-        self.assertContains(r, "4600 دج")      # 2 pieces x 2300
-        self.assertContains(r, "5000 دج")      # crossed-out normal price of 2 pieces
+        self.assertContains(r, "<bdi>4600</bdi>")  # 2 pieces x 2300
+        self.assertContains(r, "<bdi>5000</bdi>")  # crossed-out normal price
 
     def test_no_offers_keeps_old_behaviour(self):
         self.client.logout()

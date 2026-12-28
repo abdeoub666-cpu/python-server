@@ -23,8 +23,8 @@
 {% for c in offer_cards %}<label class="oc" data-qty="{{ c.qty }}">{% if c.best %}<span class="oc-best">أفضل عرض</span>{% endif %}
 <input type="radio" name="offer_pick" value="{{ c.qty }}" {% if forloop.first %}checked{% endif %}>
 <span class="oc-dot"></span>
-<span class="oc-title">{{ c.title }}{% if c.free_delivery %}<small>توصيل مجاني</small>{% endif %}</span>
-<span class="oc-price">{% if c.old %}<s>{{ c.old }} دج</s>{% endif %}<b>{{ c.total }} دج</b></span></label>{% endfor %}</div>{% endif %}
+<span class="oc-title"><strong>{{ c.title }}</strong>{% if c.qty > 1 %}<em><bdi>{{ c.unit }}</bdi> دج للقطعة</em>{% endif %}{% if c.free_delivery %}<small>✓ توصيل مجاني</small>{% endif %}</span>
+<span class="oc-price">{% if c.old %}<s><bdi>{{ c.old }}</bdi> دج</s>{% endif %}<b><bdi>{{ c.total }}</bdi> <i>دج</i></b></span></label>{% endfor %}</div>{% endif %}
 {% if product.low_stock %}<p class="stock-note">بقي {{ product.stock }} قطع فقط</p>{% endif %}
 {% for field in form %}{% include "_field.html" with field=field %}{% endfor %}
 <div class="summary" id="summary" hidden>
