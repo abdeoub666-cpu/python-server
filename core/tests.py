@@ -916,3 +916,38 @@ class QuantityOfferTests(TestCase):
         self.client.logout()
         self.client.post(self.url, {**ORDER_DATA, "quantity": 3})
         self.assertEqual(Order.objects.get().subtotal, 7500)
+
+
+class FreeDeliveryQtyTests(TestCase):
+    def setUp(self):
+        self.store, self.user = make_store(slug="fdq")
+        self.store.delivery_home = 600
+        self.store.save()
+        self.p = Product.objects.create(store=self.store, name="قميص", price=1000, free_delivery_qty=3)
+        self.url = reverse("storefront_product", args=[self.store.slug, self.p.pk])
+
+    def test_free_from_three_pieces_only(self):
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 2})
+        self.assertEqual(Order.objects.get().delivery_price, 600)
+        Order.objects.all().delete()
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 3})
+        o = Order.objects.get()
+        self.assertEqual((o.delivery_price, o.total), (0, 3000))
+
+    def test_disabled_by_default_and_form_validation(self):
+        self.p.free_delivery_qty = None
+        self.p.save()
+        self.client.post(self.url, {**ORDER_DATA, "quantity": 5})
+        self.assertEqual(Order.objects.get().delivery_price, 600)
+        self.client.login(username="a@test.com", password="Str0ng-pass-123")
+        r = self.client.post(reverse("product_edit", args=[self.p.pk]),
+                             {"name": "x", "price": 1000, "active": "on", "free_delivery_qty": 1})
+        self.assertEqual(r.status_code, 200)
+        r = self.client.post(reverse("product_edit", args=[self.p.pk]),
+                             {"name": "x", "price": 1000, "active": "on", "free_delivery_qty": 4})
+        self.assertRedirects(r, reverse("products"))
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.free_delivery_qty, 4)
+
+    def test_page_mentions_offer(self):
+        self.assertContains(self.client.get(self.url), "توصيل مجاني")

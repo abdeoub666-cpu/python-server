@@ -103,8 +103,8 @@ class Store(models.Model):
             out[key] = (home, office)
         return out
 
-    def delivery_price(self, wilaya, kind, subtotal):
-        if self.free_delivery_over and subtotal >= self.free_delivery_over:
+    def delivery_price(self, wilaya, kind, subtotal, force_free=False):
+        if force_free or (self.free_delivery_over and subtotal >= self.free_delivery_over):
             return 0
         home, office = self.delivery_table().get(wilaya, (self.delivery_home, self.delivery_office))
         return office if kind == "office" else home
@@ -221,6 +221,7 @@ class Product(models.Model):
     colors = models.CharField("الألوان", max_length=300, blank=True)
     active = models.BooleanField("ظاهر في المتجر", default=True)
     stock = models.PositiveIntegerField("الكمية في المخزون", null=True, blank=True)
+    free_delivery_qty = models.PositiveSmallIntegerField("توصيل مجاني عند شراء كمية", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -236,6 +237,9 @@ class Product(models.Model):
             if qty >= o.min_qty:
                 price = o.unit_price
         return price
+
+    def free_delivery_for(self, qty):
+        return bool(self.free_delivery_qty and qty >= self.free_delivery_qty)
 
     @property
     def sold_out(self):

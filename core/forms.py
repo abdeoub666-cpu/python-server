@@ -199,7 +199,7 @@ class ProductForm(forms.ModelForm):
 
     class Meta:
         model = Product
-        fields = ["name", "category", "description", "price", "old_price", "stock", "active"]
+        fields = ["name", "category", "description", "price", "old_price", "stock", "free_delivery_qty", "active"]
         widgets = {"description": forms.Textarea(attrs={"rows": 4})}
 
     def __init__(self, *args, store=None, **kwargs):
@@ -209,6 +209,9 @@ class ProductForm(forms.ModelForm):
         self.fields["category"].empty_label = "بدون فئة"
         self.fields["category"].label = "الفئة"
         self.fields["category"].required = False
+        self.fields["free_delivery_qty"].required = False
+        self.fields["free_delivery_qty"].widget.attrs.update({"min": 2, "max": 20})
+        self.fields["free_delivery_qty"].help_text = "مثلاً 3: إذا اشترى الزبون 3 قطع فأكثر يصبح التوصيل مجانياً. اتركها فارغة لعدم تفعيل العرض."
         self.fields["stock"].help_text = "اتركها فارغة إذا كانت الكمية غير محدودة."
         self.processed_images = []
         self.removed_ids = []
@@ -232,6 +235,12 @@ class ProductForm(forms.ModelForm):
         if price < 1:
             raise ValidationError("أدخل سعراً أكبر من صفر.")
         return price
+
+    def clean_free_delivery_qty(self):
+        v = self.cleaned_data.get("free_delivery_qty")
+        if v is not None and not 2 <= v <= 20:
+            raise ValidationError("اكتب كمية بين 2 و 20، أو اتركها فارغة.")
+        return v or None
 
     def clean_old_price(self):
         return self.cleaned_data.get("old_price") or None

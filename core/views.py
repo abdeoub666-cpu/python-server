@@ -459,7 +459,7 @@ def _product_ctx(store, product, form, request=None):
         "store": store, "product": product, "form": form, "seo": _product_seo(request, store, product) if request else {},
         "delivery_json": {
             "rates": {k: list(v) for k, v in store.delivery_table().items()},
-            "free_over": store.free_delivery_over, "price": product.price,
+            "free_over": store.free_delivery_over, "price": product.price, "free_qty": product.free_delivery_qty,
             "tiers": [[o.min_qty, o.unit_price] for o in product.quantity_offers.all()],
             "pid": product.pk, "coupon_url": reverse("coupon_check", args=[store.slug]),
         },
@@ -525,7 +525,7 @@ def storefront_product(request, slug, pk):
                 quantity=d["quantity"], size=d.get("size", ""), color=d.get("color", ""), customer_name=d["customer_name"].strip(), phone=d["phone"],
                 wilaya=d["wilaya"], commune=d["commune"].strip(), address=d["address"].strip(),
                 delivery_type=d["delivery_type"],
-                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], unit * d["quantity"] - discount),
+                delivery_price=store.delivery_price(d["wilaya"], d["delivery_type"], unit * d["quantity"] - discount, force_free=product.free_delivery_for(d["quantity"])),
                 )
             return redirect("storefront_thanks", slug=store.slug)
     return render(request, "shop_product.html", _product_ctx(store, product, form, request))

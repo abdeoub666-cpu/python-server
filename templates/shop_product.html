@@ -9,7 +9,7 @@
 {% endwith %}
 <h1 style="font-size:28px;font-weight:800;margin-top:16px">{{ product.name }}</h1>
 <b style="font-size:24px;color:{{ store.display_color }}">{{ product.price }} دج</b>{% if product.discount_percent %} <s class="oldp">{{ product.old_price }} دج</s> <span class="disc disc-inline">-{{ product.discount_percent }}%</span>{% endif %}
-{% with offers=product.quantity_offers.all %}{% if offers %}<div class="qty-offers"><b>وفّر أكثر عند شراء كمية أكبر</b>{% for o in offers %}<div><span>{{ o.min_qty }} قطع فأكثر</span><b>{{ o.unit_price }} دج للقطعة</b></div>{% endfor %}</div>{% endif %}{% endwith %}
+{% with offers=product.quantity_offers.all %}{% if offers or product.free_delivery_qty %}<div class="qty-offers"><b>وفّر أكثر عند شراء كمية أكبر</b>{% for o in offers %}<div><span>{{ o.min_qty }} قطع فأكثر</span><b>{{ o.unit_price }} دج للقطعة</b></div>{% endfor %}{% if product.free_delivery_qty %}<div><span>{{ product.free_delivery_qty }} قطع فأكثر</span><b>توصيل مجاني</b></div>{% endif %}</div>{% endif %}{% endwith %}
 {% if product.description %}<p style="margin-top:12px;color:var(--ink2);white-space:pre-line">{{ product.description }}</p>{% endif %}
 </div>
 <div>
@@ -53,7 +53,7 @@ var del=document.getElementById("s-del"),tot=sub;
 if(!w.value){del.textContent="اختر الولاية";}
 else{
 var rate=D.rates[w.value]||[0,0],p=kind()==="office"?rate[1]:rate[0];
-if(D.free_over&&sub>=D.free_over)p=0;
+if((D.free_over&&sub>=D.free_over)||(D.free_qty&&qty>=D.free_qty))p=0;
 del.textContent=p?fmt(p):"مجاني";tot=sub+p;}
 document.getElementById("s-total").textContent=fmt(tot);}
 [w,q].forEach(function(e){e.addEventListener("input",upd);e.addEventListener("change",upd);});
