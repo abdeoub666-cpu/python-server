@@ -857,3 +857,10 @@ class SeoTests(TestCase):
             if href.startswith("/static/"):
                 continue
             self.assertIn(self.client.get(href).status_code, (200, 302), href)
+
+
+class GoogleVerifyFileTests(TestCase):
+    def test_file_served_exactly(self):
+        r = self.client.get("/googleec2bfa3f0f2179d7.html")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.content.decode(), "google-site-verification: googleec2bfa3f0f2179d7.html")

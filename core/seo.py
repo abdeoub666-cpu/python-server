@@ -92,3 +92,8 @@ def sitemap_xml(request):
                    + f"<priority>{prio}</priority></url>")
     out.append("</urlset>")
     return HttpResponse("\n".join(out), content_type="application/xml; charset=utf-8")
+
+
+def google_verification_file(request):
+    """Google Search Console ownership file (HTML file method). Must stay online after verification."""
+    return HttpResponse("google-site-verification: googleec2bfa3f0f2179d7.html", content_type="text/html; charset=utf-8")

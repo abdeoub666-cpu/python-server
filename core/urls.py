@@ -7,6 +7,7 @@ from .forms import LoginForm
 urlpatterns = [
     path("", views.home, name="home"),
     path("robots.txt", seo.robots_txt, name="robots"),
+    path("googleec2bfa3f0f2179d7.html", seo.google_verification_file, name="google_verify"),
     path("sitemap.xml", seo.sitemap_xml, name="sitemap"),
     path("signup/", views.signup, name="signup"),
     path("login/", auth_views.LoginView.as_view(template_name="auth_login.html", authentication_form=LoginForm,
