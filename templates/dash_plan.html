@@ -20,9 +20,10 @@
 </div>
 
 <div class="panel"><h2>كيف أشترك؟</h2>
-<p style="margin-bottom:12px">الدفع يتم مباشرة مع فريق Vance، ثم نفعّل باقتك يدوياً خلال وقت قصير.</p>
-{% if contact %}<div class="alert alert-info" style="white-space:pre-line">{{ contact }}</div>
-{% else %}<div class="alert alert-info">تواصل معنا لإتمام الدفع، واذكر رابط متجرك: <b dir="ltr">{{ store.slug }}</b></div>{% endif %}
+<p style="margin-bottom:12px">الدفع بالتواصل في الإنستغرام مع فريق Vance، ثم نفعّل باقتك يدوياً خلال وقت قصير.</p>
+<a class="btn btn-lg" href="{{ instagram_url }}" target="_blank" rel="noopener" style="width:100%;margin-bottom:12px">تواصل معنا على إنستغرام</a>
+<div class="alert alert-info">عند التواصل اذكر رابط متجرك: <b dir="ltr">{{ store.slug }}</b></div>
+{% if contact %}<div class="alert alert-info" style="white-space:pre-line">{{ contact }}</div>{% endif %}
 <p class="auth-foot" style="margin-top:12px">ملاحظة: الباقة الأسبوعية (250 دج) تُفعَّل مرة واحدة فقط لكل متجر. وعند الترقية إلى باقة أقوى تبدأ مدتها من يوم التفعيل.</p>
 </div>
 {% endblock %}

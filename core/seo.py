@@ -40,6 +40,7 @@ def seo_context(request):
         "canonical": base + request.path,
         "og_default": base + static("og-default.png"),
         "google_verification": settings.GOOGLE_SITE_VERIFICATION,
+        "instagram_url": settings.INSTAGRAM_URL,
     }
 
 

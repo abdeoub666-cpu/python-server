@@ -115,6 +115,7 @@ LOGOUT_REDIRECT_URL = "home"
 
 # Shown to merchants on the plan page: how to pay for an upgrade.
 CONTACT_INFO = os.environ.get("CONTACT_INFO", "")
+INSTAGRAM_URL = os.environ.get("INSTAGRAM_URL", "https://www.instagram.com/vance.b2027/")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

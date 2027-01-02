@@ -51,7 +51,8 @@
 {% include "_plan_features.html" %}
 <a class="btn{% if key == 'free' %} btn-line{% endif %}" href="{% url 'signup' %}">{% if key == 'free' %}ابدأ مجاناً{% else %}ابدأ ثم اشترك{% endif %}</a></div>
 {% endfor %}
-</div></div></section>
+<p style="text-align:center;margin-top:24px;font-weight:700">الدفع بالتواصل في إنستغرام مع فريق Vance: <a href="{{ instagram_url }}" target="_blank" rel="noopener" dir="ltr" style="color:var(--accent)">@vance.b2027</a></p>
+</div></section>
 
 <section class="section alt" id="faq"><div class="wrap">
 <div class="sec-head"><span class="eyebrow">الأسئلة الشائعة</span><h2>أسئلة يسألها التجار دائماً</h2></div>
@@ -64,5 +65,5 @@
 <a class="btn btn-lg" href="{% url 'signup' %}">أنشئ متجرك الآن</a>
 </div></section>
 
-<footer class="site-foot"><div class="wrap"><b>Vance</b><span>© 2026 Vance. جميع الحقوق محفوظة.</span></div></footer>
+<footer class="site-foot"><div class="wrap"><b>Vance</b><a href="{{ instagram_url }}" target="_blank" rel="noopener" style="font-weight:700">إنستغرام</a><span>© 2026 Vance. جميع الحقوق محفوظة.</span></div></footer>
 {% endblock %}

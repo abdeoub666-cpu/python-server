@@ -565,6 +565,7 @@ class MorePlansTests(TestCase):
             self.assertIn(price, html)
         self.client.login(username="a@test.com", password="Str0ng-pass-123")
         self.assertContains(self.client.get(reverse("plan")), "الشهرية الأساسية")
+        self.assertContains(self.client.get(reverse("plan")), "instagram.com/vance.b2027")
 
 
 class DeliveryTests(TestCase):
