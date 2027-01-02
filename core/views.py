@@ -5,6 +5,7 @@ from functools import wraps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -566,3 +567,53 @@ def product_image(request, pk):
     response["Cache-Control"] = "public, max-age=86400"
     response["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+LOGIN_MAX_FAILS = 5
+LOGIN_WINDOW = 15 * 60
+
+
+def _client_ip(request):
+    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    return (xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")) or "?"
+
+
+class LimitedLoginView(auth_views.LoginView):
+    """Login that locks an email (and an IP) for 15 minutes after 5 wrong attempts."""
+    template_name = "auth_login.html"
+    redirect_authenticated_user = True
+
+    def _keys(self, request):
+        email = (request.POST.get("username") or "").strip().lower()[:80]
+        return [f"lf:e:{email}", f"lf:i:{_client_ip(request)}"], (email, _client_ip(request))
+
+    def post(self, request, *args, **kwargs):
+        keys, _ = self._keys(request)
+        if cache.get(keys[0], 0) >= LOGIN_MAX_FAILS or cache.get(keys[1], 0) >= LOGIN_MAX_FAILS * 4:
+            form = self.get_form()
+            form.add_error(None, "محاولات كثيرة خاطئة. انتظر 15 دقيقة ثم حاول من جديد.")
+            return self.render_to_response(self.get_context_data(form=form), status=429)
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        keys, _ = self._keys(self.request)
+        for k in keys:
+            try:
+                cache.add(k, 0, LOGIN_WINDOW)
+                cache.incr(k)
+            except ValueError:
+                cache.set(k, 1, LOGIN_WINDOW)
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        keys, _ = self._keys(self.request)
+        cache.delete_many(keys[:1])
+        return super().form_valid(form)
+
+
+def terms(request):
+    return render(request, "legal_terms.html")
+
+
+def privacy(request):
+    return render(request, "legal_privacy.html")

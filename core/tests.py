@@ -995,3 +995,29 @@ class BuyersCountTests(TestCase):
         self.client.post(reverse("store_settings"), {"name": "N", "color": self.store.color, "phone": "", "show_buyers": "on"})
         self.store.refresh_from_db()
         self.assertTrue(self.store.show_buyers)
+
+
+class LoginLimitAndLegalTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        User = get_user_model()
+        User.objects.create_user(username="a@b.com", email="a@b.com", password="Correct-pass-123")
+
+    def test_lock_after_five_failures(self):
+        url = reverse("login")
+        for _ in range(5):
+            r = self.client.post(url, {"username": "a@b.com", "password": "bad"})
+            self.assertEqual(r.status_code, 200)
+        r = self.client.post(url, {"username": "a@b.com", "password": "Correct-pass-123"})
+        self.assertEqual(r.status_code, 429)
+        self.assertContains(r, "محاولات كثيرة", status_code=429)
+
+    def test_login_still_works(self):
+        r = self.client.post(reverse("login"), {"username": "a@b.com", "password": "Correct-pass-123"})
+        self.assertEqual(r.status_code, 302)
+
+    def test_legal_pages(self):
+        self.assertContains(self.client.get(reverse("terms")), "شروط الاستخدام")
+        self.assertContains(self.client.get(reverse("privacy")), "سياسة الخصوصية")
+        self.assertContains(self.client.get("/sitemap.xml"), "/terms/")

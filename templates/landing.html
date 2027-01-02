@@ -65,5 +65,5 @@
 <a class="btn btn-lg" href="{% url 'signup' %}">أنشئ متجرك الآن</a>
 </div></section>
 
-<footer class="site-foot"><div class="wrap"><b>Vance</b><a href="{{ instagram_url }}" target="_blank" rel="noopener" style="font-weight:700">إنستغرام</a><span>© 2026 Vance. جميع الحقوق محفوظة.</span></div></footer>
+<footer class="site-foot"><div class="wrap"><b>Vance</b><a href="{{ instagram_url }}" target="_blank" rel="noopener" style="font-weight:700">إنستغرام</a><a href="{% url 'terms' %}">شروط الاستخدام</a><a href="{% url 'privacy' %}">سياسة الخصوصية</a><span>© 2026 Vance. جميع الحقوق محفوظة.</span></div></footer>
 {% endblock %}

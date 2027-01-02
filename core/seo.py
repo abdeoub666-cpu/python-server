@@ -77,7 +77,8 @@ def robots_txt(request):
 
 def sitemap_xml(request):
     base = site_url(request)
-    urls = [(base + reverse("home"), None, "1.0"), (base + reverse("signup"), None, "0.5")]
+    urls = [(base + reverse("home"), None, "1.0"), (base + reverse("signup"), None, "0.5"),
+            (base + reverse("terms"), None, "0.3"), (base + reverse("privacy"), None, "0.3")]
     products = Product.objects.filter(active=True).select_related("store").order_by("store_id", "-id")
     seen = set()
     for p in products[:45000]:

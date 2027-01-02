@@ -10,8 +10,9 @@ urlpatterns = [
     path("googleec2bfa3f0f2179d7.html", seo.google_verification_file, name="google_verify"),
     path("sitemap.xml", seo.sitemap_xml, name="sitemap"),
     path("signup/", views.signup, name="signup"),
-    path("login/", auth_views.LoginView.as_view(template_name="auth_login.html", authentication_form=LoginForm,
-                                                 redirect_authenticated_user=True), name="login"),
+    path("login/", views.LimitedLoginView.as_view(authentication_form=LoginForm), name="login"),
+    path("terms/", views.terms, name="terms"),
+    path("privacy/", views.privacy, name="privacy"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
 
     path("dashboard/", views.dashboard, name="dashboard"),
