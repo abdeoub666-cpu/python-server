@@ -1,5 +1,5 @@
 from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import path, reverse_lazy
 
 from . import seo, views
 from .forms import LoginForm
@@ -11,6 +11,10 @@ urlpatterns = [
     path("sitemap.xml", seo.sitemap_xml, name="sitemap"),
     path("signup/", views.signup, name="signup"),
     path("login/", views.LimitedLoginView.as_view(authentication_form=LoginForm), name="login"),
+    path("password-reset/", views.ResetView.as_view(), name="password_reset"),
+    path("password-reset/sent/", auth_views.PasswordResetDoneView.as_view(template_name="pw_reset_done.html"), name="password_reset_done"),
+    path("password-reset/<uidb64>/<token>/", auth_views.PasswordResetConfirmView.as_view(template_name="pw_reset_confirm.html", success_url=reverse_lazy("password_reset_complete")), name="password_reset_confirm"),
+    path("password-reset/complete/", auth_views.PasswordResetCompleteView.as_view(template_name="pw_reset_complete.html"), name="password_reset_complete"),
     path("terms/", views.terms, name="terms"),
     path("privacy/", views.privacy, name="privacy"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),

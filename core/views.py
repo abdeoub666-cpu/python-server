@@ -14,7 +14,7 @@ from django.core.cache import cache
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
-from django.urls import reverse
+from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -617,3 +617,25 @@ def terms(request):
 
 def privacy(request):
     return render(request, "legal_privacy.html")
+
+
+class ResetView(auth_views.PasswordResetView):
+    """Password reset request; rate limited so it cannot be used to spam inboxes."""
+    template_name = "pw_reset_form.html"
+    email_template_name = "pw_reset_email.txt"
+    subject_template_name = "pw_reset_subject.txt"
+    success_url = reverse_lazy("password_reset_done")
+
+    def dispatch(self, request, *args, **kwargs):
+        if not settings.EMAIL_ENABLED:
+            raise Http404
+        return super().dispatch(request, *args, **kwargs)
+
+    def form_valid(self, form):
+        key = f"pr:{_client_ip(self.request)}"
+        n = cache.get(key, 0)
+        if n >= 5:
+            form.add_error(None, "طلبات كثيرة. حاول بعد ساعة.")
+            return self.form_invalid(form)
+        cache.set(key, n + 1, 3600)
+        return super().form_valid(form)

@@ -1,0 +1,10 @@
+{% autoescape off %}مرحبًا،
+
+طلبت استعادة كلمة المرور لحسابك في Vance. اضغط على الرابط التالي لتعيين كلمة مرور جديدة (صالح لمدة ساعة):
+
+{{ protocol }}://{{ domain }}{% url 'password_reset_confirm' uidb64=uid token=token %}
+
+إذا لم تطلب ذلك فتجاهل هذه الرسالة، ولن يتغير شيء.
+
+فريق Vance
+{% endautoescape %}

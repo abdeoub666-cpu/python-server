@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block title %}تم التغيير | Vance{% endblock %}
+{% block body %}
+<header class="site-head"><div class="wrap">{% include "_logo.html" %}<div class="head-actions"><a class="btn btn-line" href="{% url 'login' %}">دخول</a></div></div></header>
+<main class="auth"><div class="auth-box">
+<h1>تم التغيير</h1>
+<p>تم تغيير كلمة المرور بنجاح.</p><a class="btn btn-lg" href="{% url 'login' %}" style="width:100%;margin-top:12px">تسجيل الدخول</a>
+</div></main>
+{% endblock %}

@@ -9,7 +9,7 @@ from django.urls import reverse
 
 from .models import Product, Store
 
-NOINDEX_PREFIXES = ("/dashboard/", "/admin/", "/login/", "/logout/")
+NOINDEX_PREFIXES = ("/dashboard/", "/admin/", "/login/", "/logout/", "/password-reset/")
 SITE_NAME = "Vance"
 
 
@@ -41,6 +41,7 @@ def seo_context(request):
         "og_default": base + static("og-default.png"),
         "google_verification": settings.GOOGLE_SITE_VERIFICATION,
         "instagram_url": settings.INSTAGRAM_URL,
+        "email_enabled": settings.EMAIL_ENABLED,
     }
 
 

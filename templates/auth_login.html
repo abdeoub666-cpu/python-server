@@ -13,6 +13,7 @@
 {% if request.GET.next %}<input type="hidden" name="next" value="{{ request.GET.next }}">{% endif %}
 <button class="btn btn-lg" type="submit" style="width:100%">دخول</button>
 </form>
+{% if email_enabled %}<p class="auth-foot"><a href="{% url 'password_reset' %}">نسيت كلمة المرور؟</a></p>{% endif %}
 <p class="auth-foot">ليس عندك حساب؟ <a href="{% url 'signup' %}">أنشئ متجرك</a></p>
 </div></main>
 {% endblock %}

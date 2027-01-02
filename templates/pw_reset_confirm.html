@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block title %}كلمة مرور جديدة | Vance{% endblock %}
+{% block body %}
+<header class="site-head"><div class="wrap">{% include "_logo.html" %}<div class="head-actions"><a class="btn btn-line" href="{% url 'login' %}">دخول</a></div></div></header>
+<main class="auth"><div class="auth-box">
+<h1>كلمة مرور جديدة</h1>
+{% if validlink %}<form method="post" novalidate>{% csrf_token %}
+{% include "_field.html" with field=form.new_password1 %}{% include "_field.html" with field=form.new_password2 %}
+<button class="btn btn-lg" type="submit" style="width:100%">حفظ كلمة المرور</button></form>
+{% else %}<p>الرابط غير صالح أو انتهت مدته.</p><p class="auth-foot"><a href="{% url 'password_reset' %}">اطلب رابطًا جديدًا</a></p>{% endif %}
+</div></main>
+{% endblock %}

@@ -1021,3 +1021,36 @@ class LoginLimitAndLegalTests(TestCase):
         self.assertContains(self.client.get(reverse("terms")), "شروط الاستخدام")
         self.assertContains(self.client.get(reverse("privacy")), "سياسة الخصوصية")
         self.assertContains(self.client.get("/sitemap.xml"), "/terms/")
+
+
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        get_user_model().objects.create_user(username="r@b.com", email="r@b.com", password="Old-pass-12345")
+
+    def test_disabled_without_email_settings(self):
+        with self.settings(EMAIL_ENABLED=False):
+            self.assertEqual(self.client.get(reverse("password_reset")).status_code, 404)
+            self.assertNotContains(self.client.get(reverse("login")), "نسيت كلمة المرور")
+
+    def test_full_flow(self):
+        import re
+        from django.core import mail
+        with self.settings(EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            self.assertContains(self.client.get(reverse("login")), "نسيت كلمة المرور")
+            r = self.client.post(reverse("password_reset"), {"email": "r@b.com"})
+            self.assertRedirects(r, reverse("password_reset_done"))
+            self.assertEqual(len(mail.outbox), 1)
+            link = re.search(r"https?://\S+/password-reset/\S+", mail.outbox[0].body).group(0)
+            path = "/" + link.split("/", 3)[3]
+            r = self.client.get(path, follow=True)
+            r = self.client.post(r.request["PATH_INFO"], {"new_password1": "New-pass-98765x", "new_password2": "New-pass-98765x"})
+            self.assertRedirects(r, reverse("password_reset_complete"))
+            self.assertTrue(self.client.login(username="r@b.com", password="New-pass-98765x"))
+
+    def test_unknown_email_sends_nothing(self):
+        from django.core import mail
+        with self.settings(EMAIL_ENABLED=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+            self.client.post(reverse("password_reset"), {"email": "no@b.com"})
+            self.assertEqual(len(mail.outbox), 0)

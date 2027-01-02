@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block robots %}<meta name="robots" content="noindex,nofollow">{% endblock %}
+{% block title %}تم الإرسال | Vance{% endblock %}
+{% block body %}
+<header class="site-head"><div class="wrap">{% include "_logo.html" %}<div class="head-actions"><a class="btn btn-line" href="{% url 'login' %}">دخول</a></div></div></header>
+<main class="auth"><div class="auth-box">
+<h1>تم الإرسال</h1>
+<p>إذا كان هذا البريد مسجلًا عندنا، فقد أرسلنا إليه رابط استعادة كلمة المرور. تأكد من صندوق الوارد ومن مجلد الرسائل غير المرغوبة (Spam). الرابط صالح لمدة ساعة.</p><p class="auth-foot"><a href="{% url 'login' %}">العودة لتسجيل الدخول</a></p>
+</div></main>
+{% endblock %}
